@@ -1,0 +1,4420 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>三峽清水祖師廟 — 3D 建築互動導覽</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Serif TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --bg-panel: rgba(32, 20, 14, 0.88);
+      --border-gold: rgba(212, 175, 55, 0.45);
+      --gold-bright: #f3d27a;
+      --gold-mid: #d4af37;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Inter', 'Noto Serif TC', serif;
+      background-color: #160e0a;
+      color: #f8efe0;
+      user-select: none;
+    }
+
+    .font-serif-tc {
+      font-family: 'Noto Serif TC', serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 55, 0.45);
+      border-radius: 999px;
+    }
+
+    /* Classical Glass Panel */
+    .temple-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 170, 0.12);
+    }
+
+    /* Navigation Button Active State */
+    .nav-btn {
+      transition: all 0.22s ease;
+      border: 1px solid transparent;
+    }
+    .nav-btn:hover {
+      background: rgba(212, 175, 55, 0.16);
+      border-color: rgba(212, 175, 55, 0.35);
+      transform: translateX(2px);
+    }
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(180, 128, 32, 0.45), rgba(110, 52, 20, 0.55));
+      border-color: #f3d27a;
+      color: #fff6dc;
+      box-shadow: 0 0 14px rgba(212, 175, 55, 0.28);
+    }
+    .nav-btn.featured {
+      background: linear-gradient(90deg, rgba(145, 42, 22, 0.45), rgba(88, 32, 16, 0.45));
+      border-color: rgba(243, 210, 122, 0.5);
+      color: #ffe8a3;
+    }
+    .nav-btn.featured:hover {
+      background: linear-gradient(90deg, rgba(175, 55, 28, 0.6), rgba(115, 44, 20, 0.6));
+      border-color: #ffe394;
+    }
+    .nav-btn.featured.active {
+      background: linear-gradient(90deg, rgba(204, 118, 22, 0.72), rgba(145, 42, 20, 0.78));
+      border-color: #fff0b8;
+      box-shadow: 0 0 16px rgba(243, 210, 122, 0.42);
+    }
+
+    /* Toolbar Toggle Button */
+    .tool-btn {
+      transition: all 0.2s ease;
+      border: 1px solid rgba(212, 175, 55, 0.32);
+      background: rgba(38, 24, 16, 0.85);
+    }
+    .tool-btn:hover {
+      background: rgba(74, 46, 26, 0.92);
+      border-color: #f3d27a;
+    }
+    .tool-btn.active {
+      background: linear-gradient(135deg, #b8860b, #7a4b12);
+      border-color: #ffe394;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(212, 175, 55, 0.45);
+    }
+
+    /* 3D Floating Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      color: #fff6e0;
+      background: rgba(34, 19, 12, 0.84);
+      border: 1px solid rgba(243, 210, 122, 0.7);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .label-3d:hover {
+      background: rgba(155, 98, 22, 0.95);
+      transform: translate(-50%, -112%) scale(1.06);
+      z-index: 20;
+    }
+    .label-3d::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      border-width: 5px 5px 0 5px;
+      border-style: solid;
+      border-color: rgba(243, 210, 122, 0.85) transparent transparent transparent;
+    }
+
+    /* Pillar Anatomy Hotspots */
+    #anatomy-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      overflow: hidden;
+      display: none;
+    }
+    .anatomy-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 3px 4px;
+      border-radius: 999px;
+      background: rgba(24, 13, 9, 0.9);
+      border: 1px solid #f5d061;
+      color: #fff7e0;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), 0 0 10px rgba(245, 208, 97, 0.35);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .anatomy-dot:hover {
+      background: rgba(168, 62, 24, 0.96);
+      transform: translate(-50%, -50%) scale(1.08);
+      z-index: 25;
+    }
+    .anatomy-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #f3d27a, #b87c1e);
+      color: #241208;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Roof Sculpture Anatomy Hotspots */
+    #roof-anatomy-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 16;
+      overflow: hidden;
+      display: none;
+    }
+    .roof-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 3px 4px;
+      border-radius: 999px;
+      background: rgba(20, 32, 74, 0.92);
+      border: 1px solid #6ec6ff;
+      color: #f0f8ff;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), 0 0 10px rgba(78, 168, 255, 0.42);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .roof-dot:hover {
+      background: rgba(45, 76, 165, 0.98);
+      transform: translate(-50%, -50%) scale(1.08);
+      z-index: 26;
+    }
+    .roof-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #7ad7ff, #2f6be0);
+      color: #0b1633;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* SVG Minimap Interactive Zones */
+    .map-zone {
+      cursor: pointer;
+      transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease;
+    }
+    .map-zone:hover {
+      fill: rgba(212, 175, 55, 0.48) !important;
+      stroke: #ffe394 !important;
+    }
+    .map-zone.active {
+      fill: rgba(230, 160, 40, 0.68) !important;
+      stroke: #fff3c4 !important;
+      stroke-width: 2 !important;
+    }
+    .map-text {
+      pointer-events: none;
+      font-family: 'Noto Serif TC', serif;
+      fill: #f9ebd2;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    /* Loading Overlay */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, #2b1a12 0%, #120a07 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="w-16 h-16 border-4 border-amber-500/30 border-t-amber-400 rounded-full animate-spin mb-4"></div>
+    <h1 class="font-serif-tc text-2xl sm:text-3xl font-bold text-amber-300 tracking-widest mb-2">三峽清水祖師廟</h1>
+    <p id="loading-status" class="text-sm text-amber-100/75 tracking-wider">正在建構 3D 傳統建築模型與雕刻紋理…</p>
+  </div>
+
+  <!-- 3D WebGL Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Floating Labels Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- Pillar Anatomy Hotspots Layer -->
+  <div id="anatomy-layer"></div>
+
+  <!-- Roof Sculpture Anatomy Hotspots Layer -->
+  <div id="roof-anatomy-layer"></div>
+
+  <!-- Top Header & Toolbar -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Title Badge & Sidebar Toggle -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-toggle-sidebar" title="收合／展開空間導覽" class="temple-panel p-2.5 rounded-xl text-amber-200 hover:text-white hover:border-amber-300 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+      <div class="temple-panel px-3.5 py-2 rounded-xl flex items-center gap-2.5">
+        <span class="text-xl">🏯</span>
+        <div>
+          <h1 class="font-serif-tc text-sm sm:text-base font-bold text-amber-200 leading-tight tracking-wider">三峽清水祖師廟</h1>
+          <p class="text-[10px] sm:text-xs text-amber-100/70 leading-tight">東方藝術殿堂・3D 建築互動導覽</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Toolbar -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="btn-route" class="tool-btn px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5">
+        <span>🚩</span><span class="hidden sm:inline">參觀路線</span>
+      </button>
+      <button id="btn-roof" class="tool-btn px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5">
+        <span>👁️</span><span id="roof-btn-text" class="hidden sm:inline">屋頂透視</span>
+      </button>
+      <button id="btn-labels" class="tool-btn active px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5">
+        <span>🏷️</span><span class="hidden sm:inline">空間標註</span>
+      </button>
+      <button id="btn-anatomy" class="tool-btn px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5" title="顯示柱雕構造解說熱點">
+        <span>🔍</span><span class="hidden sm:inline">柱雕構造解說</span>
+      </button>
+      <button id="btn-roof-anatomy" class="tool-btn px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5" title="顯示屋頂剪黏與雙龍雕塑解說熱點">
+        <span>🐉</span><span class="hidden sm:inline">屋頂雕塑解說</span>
+      </button>
+      <button id="btn-lighting" class="tool-btn px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5">
+        <span id="lighting-icon">🌅</span><span id="lighting-text" class="hidden sm:inline">黃昏點燈</span>
+      </button>
+      <button id="btn-reset" class="tool-btn px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5" title="重置視角">
+        <span>🔄</span><span class="hidden md:inline">重置</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Collapsible Navigation Sidebar -->
+  <aside id="sidebar" class="fixed top-16 sm:top-20 left-3 bottom-3 w-64 sm:w-72 z-30 flex flex-col gap-2.5 transition-transform duration-300 pointer-events-none">
+    <!-- Space Buttons List -->
+    <div class="temple-panel rounded-2xl p-2.5 flex-1 flex flex-col overflow-hidden pointer-events-auto">
+      <div class="flex items-center justify-between px-2 pb-2 mb-1.5 border-b border-amber-500/25">
+        <span class="font-serif-tc text-sm font-bold text-amber-300 tracking-wider">空間導覽典籍</span>
+        <span class="text-[11px] text-amber-200/60">點擊飛往視角</span>
+      </div>
+      <div id="nav-list" class="flex-1 overflow-y-auto custom-scroll space-y-1 pr-1">
+        <!-- Buttons injected by JS -->
+      </div>
+    </div>
+
+    <!-- Active Space Info Card -->
+    <div id="info-card" class="temple-panel rounded-2xl p-3.5 pointer-events-auto shrink-0">
+      <div class="flex items-center justify-between mb-1">
+        <h2 id="info-title" class="font-serif-tc text-base font-bold text-amber-300">🏛️ 全景鳥瞰</h2>
+        <span id="info-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">全區配置</span>
+      </div>
+      <p id="info-desc" class="text-xs text-amber-50/85 leading-relaxed mb-2">
+        三峽祖師廟採「五門三殿」對稱格局，融合石雕、木雕、銅雕與剪黏藝術，被譽為「東方藝術殿堂」。
+      </p>
+      <div id="info-tags" class="flex flex-wrap gap-1">
+        <!-- Tags injected by JS -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom-Right Interactive 2D Floor Plan Minimap -->
+  <div id="minimap-wrapper" class="fixed bottom-3 right-3 z-30 flex flex-col items-end pointer-events-none">
+    <div class="temple-panel rounded-2xl p-2.5 pointer-events-auto transition-all duration-300" id="minimap-box">
+      <div class="flex items-center justify-between gap-3 mb-1.5 px-1">
+        <span class="font-serif-tc text-xs font-bold text-amber-300 tracking-wider">🗺️ 互動平面配置圖</span>
+        <div class="flex items-center gap-1">
+          <button id="btn-map-size" class="text-[11px] px-1.5 py-0.5 rounded bg-amber-900/60 hover:bg-amber-800/80 text-amber-200 border border-amber-500/30" title="縮放平面圖">放大</button>
+          <button id="btn-map-hide" class="text-[11px] px-1.5 py-0.5 rounded bg-amber-900/60 hover:bg-amber-800/80 text-amber-200 border border-amber-500/30" title="收合平面圖">收合</button>
+        </div>
+      </div>
+
+      <div id="minimap-svg-container" class="w-48 sm:w-56 transition-all duration-300">
+        <!-- SVG Floor Plan matching 平面圖.png -->
+        <svg viewBox="0 0 260 280" class="w-full h-auto rounded-lg bg-[#1c120c] border border-amber-500/30">
+          <!-- Outer Boundary -->
+          <rect x="10" y="10" width="240" height="235" fill="#23160f" stroke="#b8924a" stroke-width="1.5"/>
+
+          <!-- Rear: 上二樓太歲殿 -->
+          <rect class="map-zone" data-zone="rear_taisui" x="62" y="12" width="136" height="26" fill="rgba(160,110,50,0.22)" stroke="#a88446" stroke-width="1"/>
+          <text class="map-text" x="130" y="25" font-size="9.5">上二樓太歲殿通道</text>
+
+          <!-- West Wing (西廂房) -->
+          <rect class="map-zone" data-zone="wings" x="12" y="38" width="38" height="82" fill="rgba(140,95,45,0.22)" stroke="#a88446" stroke-width="1"/>
+          <text class="map-text" x="31" y="79" font-size="10" style="writing-mode: vertical-rl;">西廂房</text>
+
+          <!-- East Wing (東廂房) -->
+          <rect class="map-zone" data-zone="wings" x="210" y="38" width="38" height="82" fill="rgba(140,95,45,0.22)" stroke="#a88446" stroke-width="1"/>
+          <text class="map-text" x="229" y="79" font-size="10" style="writing-mode: vertical-rl;">東廂房</text>
+
+          <!-- 4 Connecting Pavilions (過水亭) -->
+          <rect class="map-zone" data-zone="wings" x="50" y="12" width="12" height="20" fill="rgba(200,150,50,0.3)" stroke="#c79f4e" stroke-width="0.8"/>
+          <rect class="map-zone" data-zone="wings" x="198" y="12" width="12" height="20" fill="rgba(200,150,50,0.3)" stroke="#c79f4e" stroke-width="0.8"/>
+          <rect class="map-zone" data-zone="wings" x="50" y="100" width="12" height="20" fill="rgba(200,150,50,0.3)" stroke="#c79f4e" stroke-width="0.8"/>
+          <rect class="map-zone" data-zone="wings" x="198" y="100" width="12" height="20" fill="rgba(200,150,50,0.3)" stroke="#c79f4e" stroke-width="0.8"/>
+          <text class="map-text" x="56" y="66" font-size="7.5" fill="#d9c095" style="writing-mode: vertical-rl;">小天井</text>
+          <text class="map-text" x="204" y="66" font-size="7.5" fill="#d9c095" style="writing-mode: vertical-rl;">小天井</text>
+
+          <!-- Main Hall Interior (中殿內殿) -->
+          <rect class="map-zone" data-zone="main_interior" x="66" y="42" width="128" height="58" fill="rgba(215,155,40,0.32)" stroke="#e6be6a" stroke-width="1.2"/>
+          <text class="map-text" x="130" y="71" font-size="13">中 殿 (正殿)</text>
+
+          <!-- Main Hall Front Porch (中殿前廊與龍柱) -->
+          <rect class="map-zone" data-zone="main_porch" x="66" y="100" width="128" height="20" fill="rgba(185,120,45,0.28)" stroke="#d4af37" stroke-width="1"/>
+          <text class="map-text" x="130" y="110" font-size="8.5">中殿前廊・龍柱</text>
+
+          <!-- Moon Hall / Drum Tower (太陰神殿・鼓樓) -->
+          <rect class="map-zone" data-zone="moon_hall" x="12" y="120" width="38" height="68" fill="rgba(140,95,45,0.25)" stroke="#a88446" stroke-width="1"/>
+          <text class="map-text" x="31" y="154" font-size="9.5" style="writing-mode: vertical-rl;">太陰神殿</text>
+          <circle cx="44" cy="130" r="4" fill="#d4af37" opacity="0.85"/>
+
+          <!-- Sun Hall / Bell Tower (太陽神殿・鐘樓) -->
+          <rect class="map-zone" data-zone="sun_hall" x="210" y="120" width="38" height="68" fill="rgba(140,95,45,0.25)" stroke="#a88446" stroke-width="1"/>
+          <text class="map-text" x="229" y="154" font-size="9.5" style="writing-mode: vertical-rl;">太陽神殿</text>
+          <circle cx="216" cy="130" r="4" fill="#d4af37" opacity="0.85"/>
+
+          <!-- Central Courtyard (天井) -->
+          <rect class="map-zone" data-zone="courtyard" x="50" y="120" width="160" height="68" fill="rgba(120,105,90,0.22)" stroke="#9e876a" stroke-width="1"/>
+          <rect x="112" y="124" width="36" height="20" fill="rgba(212,175,55,0.35)" stroke="#d4af37" stroke-width="0.8"/>
+          <rect x="120" y="146" width="20" height="10" fill="rgba(190,130,60,0.4)" stroke="#d4af37" stroke-width="0.7"/>
+          <text class="map-text" x="80" y="156" font-size="11">天</text>
+          <text class="map-text" x="180" y="156" font-size="11">井</text>
+
+          <!-- Tiger Gate Hall (虎門廳 - West) -->
+          <rect class="map-zone" data-zone="tiger_gate" x="12" y="188" width="70" height="55" fill="rgba(165,85,40,0.25)" stroke="#b88448" stroke-width="1"/>
+          <text class="map-text" x="47" y="215" font-size="10.5">虎門廳</text>
+
+          <!-- Sanchuanmen (三川門 - Center) -->
+          <rect class="map-zone" data-zone="sanchuan" x="82" y="188" width="96" height="55" fill="rgba(200,115,40,0.32)" stroke="#e6b85c" stroke-width="1.2"/>
+          <text class="map-text" x="130" y="208" font-size="11">三 川 門</text>
+          <text class="map-text" x="130" y="226" font-size="8.5" fill="#f3d27a">拜拜入口</text>
+
+          <!-- Dragon Gate Hall (龍門廳 - East) -->
+          <rect class="map-zone" data-zone="dragon_gate" x="178" y="188" width="70" height="55" fill="rgba(165,85,40,0.25)" stroke="#b88448" stroke-width="1"/>
+          <text class="map-text" x="213" y="215" font-size="10.5">龍門廳</text>
+
+          <!-- Front Plaza & Tiangong Burner -->
+          <rect class="map-zone" data-zone="overview" x="10" y="246" width="240" height="28" fill="rgba(110,100,90,0.18)" stroke="#7a6855" stroke-width="0.8"/>
+          <circle cx="130" cy="258" r="5" fill="#c88a32" stroke="#ffe394" stroke-width="1"/>
+          <text class="map-text" x="47" y="261" font-size="8" fill="#e5a97a">終點(出)</text>
+          <text class="map-text" x="213" y="261" font-size="8" fill="#a9e59c">起點(進)</text>
+
+          <!-- Route Preview Dashed Line on Minimap -->
+          <path id="minimap-route-path" d="M 130 268 L 130 232 L 213 232 L 213 195 L 130 195 L 130 156 L 222 156 L 222 122 L 130 112 L 182 112 L 182 26 L 31 26 L 31 268"
+                fill="none" stroke="#ff4d4d" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.25"/>
+        </svg>
+        <div class="flex justify-between text-[10px] text-amber-200/60 mt-1 px-1">
+          <span>西 (虎邊)</span>
+          <span>前南・後北</span>
+          <span>東 (龍邊)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Center Controls Hint (Desktop) -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 hidden lg:flex items-center gap-3 temple-panel px-4 py-1.5 rounded-full text-[11px] text-amber-100/75 pointer-events-none">
+    <span>🖱️ 左鍵旋轉</span>
+    <span>•</span>
+    <span>滾輪縮放</span>
+    <span>•</span>
+    <span>右鍵平移</span>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 三峽清水祖師廟 3D 建築互動導覽系統
+     * 座標系統說明：
+     *   +Z = 南方（廟埕廣場、三川門正面）
+     *   -Z = 北方（中殿、後方上二樓太歲殿）
+     *   +X = 東方（龍邊：龍門廳、太陽神殿、鐘樓、東廂房）
+     *   -X = 西方（虎邊：虎門廳、太陰神殿、鼓樓、西廂房）
+     *   +Y = 上方
+     * =========================================================================
+     */
+
+    // --- Global State ---
+    let scene, camera, renderer, controls;
+    let ambientLight, sunLight, hemiLight;
+    let nightLights = [];
+    let roofGroup = new THREE.Group();
+    let routeGroup = new THREE.Group();
+    let smokeParticles = [];
+    let routeArrows = [];
+    let routeCurve = null;
+    let MAT = {};
+
+    let roofState = 0; // 0: 實體, 1: 半透明, 2: 隱藏
+    let showLabels = true;
+    let showAnatomy = false;
+    let showRoofAnatomy = false;
+    let showRoute = false;
+    let isNight = false;
+    let activeZoneId = 'overview';
+    let sidebarOpen = true;
+    let mapEnlarged = false;
+    let mapHidden = false;
+
+    const labelElements = [];
+    const anatomyElements = [];
+    const roofAnatomyElements = [];
+
+    // Smooth camera animation state
+    const camAnim = {
+      active: false,
+      startTime: 0,
+      duration: 1100,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3()
+    };
+
+    // --- Spaces & Viewpoints Configuration ---
+    const SPACES = [
+      {
+        id: 'roof_ridge_full',
+        featured: true,
+        isRoofView: true,
+        icon: '🐉',
+        name: '屋頂剪黏全景（雙龍搶珠）',
+        badge: '屋脊全景',
+        camPos: [0, 11.4, 21.6],
+        target: [0, 10.8, 13.0],
+        labelPos: [0, 13.2, 13.0],
+        desc: '對照實拍照片重建之三川殿上層正脊：深灰偏黑的古樸燕尾脊與鏤空西施脊窗上，左右青灰剪黏雙龍沿燕尾攀附騰躍，朝向中央高懸的暗紅火焰火珠（雙龍搶珠）；下段為灰黑剪黏雙鳳朝立體牡丹、紅陶瓦當與深綠浮雕滴水。',
+        tags: ['雙龍搶珠', '火焰火珠', '灰黑脊堵', '剪黏工藝']
+      },
+      {
+        id: 'roof_ridge_left',
+        featured: true,
+        isRoofView: true,
+        icon: '★',
+        name: '屋頂左脊：左龍與燕尾（對照 屋頂_左）',
+        badge: '左側特寫',
+        camPos: [-3.4, 10.9, 17.6],
+        target: [-3.3, 10.9, 13.0],
+        labelPos: [-3.3, 12.6, 13.0],
+        desc: '對應「屋頂_左.jpg」視角：左側深灰黑古樸燕尾高高上翹並鑲嵌藍綠花紋瓷片；左龍身軀呈蒼勁 S 型拱起攀附於深灰脊柱上，後爪高舉踢空、前爪伸探、長鬚飄逸、頸後飛揚鬣毛與捲曲尾羽清晰可見。',
+        tags: ['屋頂_左對照', '高舉後爪龍', '深灰燕尾脊', '排頭花鳥']
+      },
+      {
+        id: 'roof_ridge_center',
+        featured: true,
+        isRoofView: true,
+        icon: '★',
+        name: '屋頂中脊：火焰火珠與雙鳳（對照中央照）',
+        badge: '中央特寫',
+        camPos: [0, 10.75, 17.0],
+        target: [0, 10.85, 13.0],
+        labelPos: [0, 12.8, 13.0],
+        desc: '對照屋脊中央實拍照片重建：雙龍正中矗立暗紅光澤「火珠」，外圍環繞中空橘紅火環與 15 道波浪狀放射火焰光芒，下方基座前飾展翅鳳紋與深灰鏤空西施脊窗；底層寶藍脊堵雕有成對展翅彩鳳與立體牡丹。',
+        tags: ['火焰火珠', '放射火環', '深灰西施脊', '雙鳳朝牡丹']
+      },
+      {
+        id: 'roof_ridge_right',
+        featured: true,
+        isRoofView: true,
+        icon: '★',
+        name: '屋頂右脊：右龍與燕尾（對照 屋頂_右）',
+        badge: '右側特寫',
+        camPos: [3.4, 10.9, 17.6],
+        target: [3.3, 10.9, 13.0],
+        labelPos: [3.3, 12.6, 13.0],
+        desc: '對應「屋頂_右.jpg」視角：右龍張口向中央火焰火珠咆哮，細長鐵絲龍鬚迎風舒展，攀附於深灰偏黑的鏤空脊柱與燕尾之上，青灰鱗片龍身搭配淡紅背鰭與高踢後爪，右側排頭點綴立體牡丹。',
+        tags: ['屋頂_右對照', '長鬚剪黏龍', '深灰脊柱', '右燕尾起翹']
+      },
+      {
+        id: 'sanchuan_second_roof',
+        featured: true,
+        isRoofView: true,
+        icon: '★',
+        name: '三川門第二層屋頂與牌頭（對照修復照）',
+        badge: '重簷特寫',
+        camPos: [0, 7.1, 23.6],
+        target: [0, 6.2, 15.2],
+        labelPos: [0, 7.8, 15.8],
+        desc: '對應「中間第二層屋頂(修復).jpeg」視角：呈現暗橘褐色古樸筒瓦、紅陶瓦當與青綠浮雕滴水，上下重簷夾層內深藏紅褐暗木雕多層斗拱與灰綠釉邊水車堵，搭配兩對垂花吊筒，以及左右垂脊兩端極繁複的立體亭台樓閣「牌頭」剪黏雕塑。',
+        tags: ['第二層重簷', '暗橘古樸筒瓦', '亭台牌頭剪黏', '深雕斗拱水車堵']
+      },
+      {
+        id: 'tiangong_burner',
+        featured: true,
+        icon: '🔥',
+        name: '入口天公爐特寫（對照 入口_金爐）',
+        badge: '金爐特寫',
+        camPos: [0, 2.25, 22.8],
+        target: [0, 1.65, 18.8],
+        labelPos: [0, 3.6, 18.8],
+        desc: '依據入口金爐照片細部重建：頂部為「三個小頂」起翹亭簷（中央高主頂配葫蘆寶頂與對稱雙捲草飾，左右各具小翹頂），中段以「四根落柱」支撐爐頂，爐腹兩旁盤附「兩條金黃青綠小龍」爐耳，底下以「三個獸面獅足柱角」穩立於雙層圓座。',
+        tags: ['三個小頂', '四根落柱', '雙小龍爐耳', '三足柱角']
+      },
+      {
+        id: 'photo_side_view',
+        featured: true,
+        icon: '★',
+        name: '柱列側面特寫（對照照片視角）',
+        badge: '精選特寫',
+        camPos: [-9.2, 6.2, 4.4],
+        target: [1.2, 3.6, -1.6],
+        labelPos: [-5.2, 6.5, -1.5],
+        desc: '完全對照側面實拍視角，從左側二樓高度俯瞰中殿前廊：可清晰檢視整排觀音山石深透雕龍柱與百鳥朝梅柱、柱底金屬防護籠、內排圓石柱、紅木柵欄、雙層垂花吊筒、鏤空雀替員光、綠色琉璃剪黏簷帶與前景石獅香爐台。',
+        tags: ['照片對照視角', '雙排柱列', '垂花吊筒', '石獅香爐台']
+      },
+      {
+        id: 'sanchuan_pillar_closeup',
+        featured: true,
+        icon: '★',
+        name: '三川門龍柱細節特寫',
+        badge: '工藝特寫',
+        camPos: [4.2, 3.3, 19.6],
+        target: [2.2, 2.9, 15.6],
+        labelPos: [2.2, 5.2, 15.6],
+        desc: '超近距離平視三川門正面主龍柱與廊簷木構，可自由旋轉 360 度細賞鼓形蓮瓣柱珠、深層內凹透雕龍身與祥雲、金屬防護圍籠、雕花蓮瓣柱頭、紅柱頭與上方鏤空雀替員光。',
+        tags: ['深透雕龍柱', '蓮瓣柱珠', '鏤空雀替', '360°鑑賞']
+      },
+      {
+        id: 'overview',
+        icon: '🏛️',
+        name: '全景鳥瞰',
+        badge: '全區配置',
+        camPos: [17.8, 14.8, 24.5],
+        target: [0, 3.6, 1.2],
+        labelPos: [0, 14.5, -7],
+        desc: '三峽祖師廟採「五門三殿」對稱格局，包含三川殿、中央天井、鐘鼓樓、中殿正殿與東西廂房，由藝術家李梅樹主持重建，融合石雕、木雕、銅雕與剪黏藝術，譽為「東方藝術殿堂」。',
+        tags: ['五門三殿', '燕尾重簷', '對稱佈局']
+      },
+      {
+        id: 'sanchuan',
+        icon: '🚪',
+        name: '三川門・正面入口',
+        badge: '前殿中央',
+        camPos: [0, 6.6, 28.0],
+        target: [0, 5.2, 13.0],
+        labelPos: [0, 14.2, 13.0],
+        desc: '祖師廟氣勢磅礴的五門三殿立面：中央三川門與左右龍、虎門廳三座重簷屋頂接近等高並立，皆飾以深灰燕尾雙龍搶珠正脊、亭台牌頭、多層斗拱水車堵與觀音山石深透雕龍柱，前方廟埕矗立三小頂天公爐。',
+        tags: ['五門重簷並立', '天公爐', '雙龍搶珠脊']
+      },
+      {
+        id: 'dragon_gate',
+        icon: '🐉',
+        name: '龍門廳（東側入口）',
+        badge: '進廟起點',
+        camPos: [14.8, 7.2, 24.2],
+        target: [10.4, 5.4, 13.0],
+        labelPos: [10.4, 13.6, 13.0],
+        desc: '依循傳統「入龍門、出虎口」禮俗，參拜起點由東側龍門廳進入。建築高度與中央三川門接近等高，同樣採用雙重簷起翹屋頂，完整配齊雙龍搶珠火焰火珠正脊、鏤空西施脊、寶藍雙鳳牡丹、第二層斗拱水車堵、亭台牌頭與透雕龍柱。',
+        tags: ['入龍門', '重簷雙龍脊', '亭台牌頭', '接近等高']
+      },
+      {
+        id: 'tiger_gate',
+        icon: '🐯',
+        name: '虎門廳（西側出口）',
+        badge: '參拜終點',
+        camPos: [-14.8, 7.2, 24.2],
+        target: [-10.4, 5.4, 13.0],
+        labelPos: [-10.4, 13.6, 13.0],
+        desc: '位於廟宇西側（面向大門左手邊），為完成全殿參拜後的最終出口。建築高度、雙重簷雙龍搶珠正脊、牌頭剪黏、垂花吊筒與深透雕柱列皆與東側龍門廳完全對稱，並與中央三川門接近等高。',
+        tags: ['出虎口', '重簷雙龍脊', '對稱等高', '西側出口']
+      },
+      {
+        id: 'courtyard',
+        icon: '☀️',
+        name: '中央天井與香爐台',
+        badge: '採光核心',
+        camPos: [0, 9.5, 11.5],
+        target: [0, 2.2, 2.5],
+        labelPos: [0, 4.5, 3.8],
+        desc: '寬闊的露天中央天井鋪設斜格石板，將自然天光引入廟內。中央設置大供桌與抬高的雕花石欄香爐台，兩側對稱石階與蹲坐石獅引導香客步上中殿。',
+        tags: ['露天採光', '亭頂香爐台', '對稱石獅階']
+      },
+      {
+        id: 'sun_hall',
+        icon: '🔔',
+        name: '太陽神殿與鐘樓',
+        badge: '東側護龍',
+        camPos: [-2, 8.5, 6],
+        target: [11, 5.2, 4],
+        labelPos: [11.2, 11.2, 4.0],
+        desc: '位於中央天井東側（龍邊），一樓為太陽神殿，二樓矗立重簷歇山式「鐘樓」，周圍環繞白色石雕欄杆，居高臨下與西側鼓樓遙相對望。',
+        tags: ['左鐘右鼓', '二樓鐘樓', '太陽星君']
+      },
+      {
+        id: 'moon_hall',
+        icon: '🥁',
+        name: '太陰神殿與鼓樓',
+        badge: '西側護龍',
+        camPos: [2, 8.5, 6],
+        target: [-11, 5.2, 4],
+        labelPos: [-11.2, 11.2, 4.0],
+        desc: '位於中央天井西側（虎邊），一樓奉祀太陰星君，二樓為「鼓樓」，結構與東側鐘樓對稱，展現層疊錯落的傳統屋頂天際線。',
+        tags: ['二樓鼓樓', '太陰星君', '白石欄杆']
+      },
+      {
+        id: 'main_porch',
+        icon: '🐲',
+        name: '中殿前廊與龍柱群',
+        badge: '石雕精華',
+        camPos: [-6.5, 4.6, 5.2],
+        target: [0, 3.5, -1.5],
+        labelPos: [0, 7.2, -1.5],
+        desc: '全廟雕刻最密集之處：前廊矗立數對著名觀音山石透雕龍柱與「百鳥朝梅柱」，柱底設有保護籠，上方懸吊繁複的雙層垂花吊筒與鏤空雀替員光，前方設有紅木護欄與跪拜軟墊。',
+        tags: ['百鳥朝梅柱', '深透雕龍柱', '雙層垂花吊筒']
+      },
+      {
+        id: 'main_interior',
+        icon: '✨',
+        name: '中殿內殿（金雕正殿）',
+        badge: '主神正殿',
+        camPos: [0, 4.2, 0.8],
+        target: [0, 3.8, -8.5],
+        labelPos: [0, 11.5, -7.2],
+        desc: '跨入紅木護欄向內仰望，中殿內部金碧輝煌：滿布貼金木雕梁柱與層疊螺旋藻井，正中央神龕供奉清水祖師金身，開啟「屋頂透視」與「黃昏點燈」更能盡覽其華麗結構。',
+        tags: ['金雕藻井', '清水祖師神龕', '貼金木構']
+      },
+      {
+        id: 'wings',
+        icon: '🏮',
+        name: '東西廂房與過水亭',
+        badge: '側院廊道',
+        camPos: [18.5, 12.2, -5.5],
+        target: [0, 3.2, -7.2],
+        labelPos: [11.5, 7.2, -7.5],
+        desc: '中殿左右兩側隔著細長小天井與「東廂房」、「西廂房」相鄰，並於前後兩端以四座精緻的「過水亭」相連通，構成遮風避雨的回字形參拜動線。',
+        tags: ['四座過水亭', '小天井', '東西廂房']
+      },
+      {
+        id: 'rear_taisui',
+        icon: '🪜',
+        name: '上二樓太歲殿通道',
+        badge: '後殿動線',
+        camPos: [0, 10.5, -21.2],
+        target: [0, 3.5, -13.5],
+        labelPos: [0, 6.2, -14.8],
+        desc: '繞過中殿後方廊道，設有「上二樓太歲殿」動線通道，並經由西北側過水亭連接至西廂房與太陰神殿，完成順時針參拜巡禮。',
+        tags: ['太歲殿通道', '後廊動線', '順時針參拜']
+      }
+    ];
+
+    // --- Pillar & Eave Craftsmanship Anatomy Hotspots (7 Key Components) ---
+    const ANATOMY_HOTSPOTS = [
+      {
+        num: 1,
+        name: '垂花吊筒',
+        badge: '廊簷木雕',
+        pos: [-3.2, 5.65, -0.75],
+        camPos: [-6.4, 5.4, 1.8],
+        target: [-3.2, 5.65, -0.8],
+        desc: '懸吊於上下兩層屋簷椽木下方的立體木雕花籃，由上方斗拱、中段鏤空雕花筒身與底部蓮花垂珠組成，在側面視角下呈現極具韻律感的整排華麗陣列。',
+        tags: ['雙層吊筒', '斗拱花籃', '蓮花垂珠']
+      },
+      {
+        num: 2,
+        name: '鏤空雀替與員光',
+        badge: '柱間木構',
+        pos: [-1.6, 5.9, -1.5],
+        camPos: [-3.6, 5.2, 1.6],
+        target: [-1.6, 5.85, -1.5],
+        desc: '橫跨於兩根柱頭之間的紅褐色透雕橫樑「員光」與兩側波浪下垂的「雀替（插角）」，表面略施金漆高光，兼具結構支撐與華麗拱門裝飾效果。',
+        tags: ['透雕員光', '波浪雀替', '金漆高光']
+      },
+      {
+        num: 3,
+        name: '蓮瓣雕花柱頭與紅柱頭',
+        badge: '柱頂銜接',
+        pos: [-3.2, 6.2, -1.5],
+        camPos: [-5.8, 6.0, 1.2],
+        target: [-3.2, 6.15, -1.5],
+        desc: '石柱最頂端為向外綻放的多層蓮瓣與雲紋雕刻石質柱頭（櫨斗），上方再銜接一段朱紅色短木柱（紅柱頭），用以承托上方繁複的木構橫樑與斗拱。',
+        tags: ['蓮瓣柱頭', '朱紅短柱', '石木銜接']
+      },
+      {
+        num: 4,
+        name: '灰黑脊堵・雙鳳朝立體牡丹',
+        badge: '下層剪黏',
+        pos: [0.85, 9.88, 13.28],
+        camPos: [0, 9.95, 15.8],
+        target: [0, 9.9, 13.1],
+        desc: '以沉穩灰黑色石陶拼貼為底紋，正中雕塑成對振翅相對的七彩鳳凰，羽翼層次分明、長尾彩羽向外舒展，周圍簇擁紅、橘、黃、白多層次立體剪黏牡丹與碧綠花葉。',
+        tags: ['灰黑剪黏底', '雙鳳展翅', '立體牡丹花']
+      },
+      {
+        num: 5,
+        name: '柱底金屬防護圍籠',
+        badge: '古蹟保護',
+        pos: [-3.2, 2.35, -1.5],
+        camPos: [-5.6, 2.5, 1.2],
+        target: [-3.2, 2.35, -1.5],
+        desc: '為保護珍貴且細緻的深透雕石柱免受香客碰撞受損，在主要龍柱與百鳥朝梅柱下半段外圍加裝深古銅／黑鐵色直條柵欄與水平固定鐵環保護籠。',
+        tags: ['直條護籠', '文物保護', '古銅鐵件']
+      },
+      {
+        num: 6,
+        name: '鼓形蓮瓣柱珠（柱礎）',
+        badge: '石柱基座',
+        pos: [-3.2, 1.55, -1.5],
+        camPos: [-5.4, 2.0, 1.1],
+        target: [-3.2, 1.55, -1.5],
+        desc: '由下而上分為方型雕花須彌石座、八角收分線腳、鼓形立體蓮瓣浮雕柱珠與收口頸環，穩固承載整根石柱重量並隔絕地面濕氣。',
+        tags: ['須彌方座', '鼓形柱珠', '立體蓮瓣']
+      },
+      {
+        num: 7,
+        name: '內排圓石柱與方柱對聯',
+        badge: '雙排柱列',
+        pos: [-5.4, 3.6, -2.5],
+        camPos: [-7.8, 4.0, 1.8],
+        target: [-5.2, 3.5, -2.5],
+        desc: '外排精雕花柱兩側搭配深灰方形陰刻楷書對聯石柱，後方內排則矗立淺灰暖白光滑圓柱形石柱，搭配紅木雕花柵欄，形塑出深邃莊嚴的前廊空間層次。',
+        tags: ['雙排柱構', '陰刻對聯方柱', '光滑圓石柱']
+      }
+    ];
+
+    // --- Roof Ridge Sculpture Hotspots (6 Key Components matching 屋頂_左/中/右.jpg) ---
+    const ROOF_ANATOMY_HOTSPOTS = [
+      {
+        num: 1,
+        name: '青灰剪黏騰龍（左／右對稱）',
+        badge: '屋脊主雕',
+        pos: [-2.75, 11.85, 13.0],
+        camPos: [-2.8, 11.6, 16.4],
+        target: [-2.5, 11.55, 13.0],
+        desc: '立體剪黏雙龍攀附於深灰偏黑的燕尾脊柱上，以蒼勁 S 型拱身朝向中央火珠：身披青灰瓷片龍鱗與淡紅背鰭，後腿高舉踢空展現動態張力，龍頭張口、頸後飛揚多道鬣毛，鼻端伸出細長弧形金屬龍鬚。',
+        tags: ['S型拱身', '高舉後爪', '飛揚鬣毛', '深灰脊柱']
+      },
+      {
+        num: 2,
+        name: '中央火焰火珠（雙龍搶珠）',
+        badge: '中脊核心',
+        pos: [0, 11.75, 13.0],
+        camPos: [0, 11.7, 16.4],
+        target: [0, 11.55, 13.0],
+        desc: '雙龍正中央高懸暗紅光澤火珠，外圍環繞中空橘紅火環與 15 道波浪狀外射火焰光芒，下方為深灰雲紋托座與展翅鳳紋飾，構成莊嚴生動的「雙龍搶珠」主視覺。',
+        tags: ['暗紅火珠', '放射波浪火焰', '雙龍搶珠']
+      },
+      {
+        num: 3,
+        name: '鏤空西施脊窗與麒麟瑞獸',
+        badge: '中層脊堵',
+        pos: [0, 10.62, 13.15],
+        camPos: [0.4, 10.65, 16.0],
+        target: [0, 10.6, 13.0],
+        desc: '仿造透光方窗結構（鏤空西施脊），可穿透見藍天以減輕風壓；中央塔下雕塑奔騰披鱗麒麟，左右窗柱間點綴瑞鹿、吉象、青鱗與條紋瑞獅等立體走獸。',
+        tags: ['透空方窗', '中央麒麟', '瑞鹿吉象']
+      },
+      {
+        num: 4,
+        name: '寶藍脊堵・雙鳳朝立體牡丹',
+        badge: '下層剪黏',
+        pos: [0.85, 9.88, 13.28],
+        camPos: [0, 9.95, 15.8],
+        target: [0, 9.9, 13.1],
+        desc: '以深邃寶藍色瓷片拼貼底紋，正中雕塑成對振翅相對的七彩鳳凰，羽翼層次分明、長尾彩羽向外舒展，周圍簇擁紅、橘、黃、白多層次立體剪黏牡丹與碧綠花葉。',
+        tags: ['寶藍剪黏底', '雙鳳展翅', '立體牡丹花']
+      },
+      {
+        num: 5,
+        name: '高揚彩瓷燕尾與排頭花籃',
+        badge: '脊端起翹',
+        pos: [5.45, 11.55, 13.0],
+        camPos: [4.8, 11.4, 17.0],
+        target: [4.9, 11.0, 13.0],
+        desc: '正脊兩端如燕尾般凌空高翹，脊身鑲嵌寶藍、松石綠與橘粉彩瓷片及小花浮雕，外側曲角處（「排頭」）更雕有華麗立體花籃與飛鳥裝飾。',
+        tags: ['燕尾起翹', '彩瓷嵌飾', '排頭花籃']
+      },
+      {
+        num: 6,
+        name: '紅陶獅頭瓦當與深綠浮雕滴水',
+        badge: '簷口瓦飾',
+        pos: [-1.4, 9.42, 13.42],
+        camPos: [-1.4, 9.55, 15.6],
+        target: [-1.4, 9.45, 13.3],
+        desc: '脊簷前緣整齊排列圓形紅陶浮雕「瓦當」與弧形尖尾深綠釉「滴水」，一紅一綠、一圓一弧相間成韻，兼具排水功能與細緻工藝美感。',
+        tags: ['紅陶瓦當', '深綠滴水', '浮雕瓦飾']
+      }
+    ];
+
+    // =========================================================================
+
+    function createRoofTileTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Deep aged dark burnt-orange terracotta base (matching 屋頂顏色.PNG & 中間第二層屋頂(修復).jpeg)
+      ctx.fillStyle = '#5c2d17';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Vertical cylindrical roof tile ribs (古樸暗橘褐筒瓦與深溝陰影)
+      const cols = 22;
+      const colW = 512 / cols;
+      for (let i = 0; i < cols; i++) {
+        const x = i * colW;
+        // Natural kiln & weathering variation per tile column
+        const tone = (i * 37) % 3;
+        const hiColor = tone === 0 ? '#a85b2c' : (tone === 1 ? '#964c24' : '#b26b32');
+        const midColor = tone === 0 ? '#85401d' : (tone === 1 ? '#763718' : '#8c4b22');
+
+        const grad = ctx.createLinearGradient(x, 0, x + colW, 0);
+        grad.addColorStop(0.0, '#2e150a');
+        grad.addColorStop(0.18, '#542612');
+        grad.addColorStop(0.42, hiColor);
+        grad.addColorStop(0.62, midColor);
+        grad.addColorStop(0.86, '#4a210f');
+        grad.addColorStop(1.0, '#241007');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, 0, colW, 468);
+      }
+
+      // Horizontal overlapping tile segment seams & aged weathering stains
+      for (let y = 20; y < 468; y += 26) {
+        ctx.fillStyle = 'rgba(28, 12, 5, 0.42)';
+        ctx.fillRect(0, y, 512, 3);
+        ctx.fillStyle = 'rgba(185, 118, 62, 0.12)';
+        ctx.fillRect(0, y + 3, 512, 2);
+      }
+
+      // Subtle patina, moss & age grain across tiles
+      for (let i = 0; i < 2400; i++) {
+        const rx = Math.random() * 512;
+        const ry = Math.random() * 468;
+        const roll = Math.random();
+        if (roll < 0.55) {
+          ctx.fillStyle = 'rgba(35, 18, 10, 0.24)';
+        } else if (roll < 0.85) {
+          ctx.fillStyle = 'rgba(165, 96, 46, 0.16)';
+        } else {
+          ctx.fillStyle = 'rgba(72, 84, 52, 0.20)';
+        }
+        ctx.fillRect(rx, ry, 2 + Math.random() * 3, 2 + Math.random() * 4);
+      }
+
+      // Weathered celadon-green glazed eave drip tiles along bottom edge (古樸青綠浮雕滴水瓦)
+      ctx.fillStyle = '#3d5243';
+      ctx.fillRect(0, 468, 512, 44);
+      for (let i = 0; i < cols; i++) {
+        const cx = i * colW + colW * 0.5;
+        ctx.fillStyle = '#627a66';
+        ctx.beginPath();
+        ctx.arc(cx, 488, colW * 0.43, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#253328';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 2);
+      return tex;
+    }
+
+    function createRoofTileBumpTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#202020';
+      ctx.fillRect(0, 0, 512, 512);
+
+      const cols = 22;
+      const colW = 512 / cols;
+      for (let i = 0; i < cols; i++) {
+        const x = i * colW;
+        const grad = ctx.createLinearGradient(x, 0, x + colW, 0);
+        grad.addColorStop(0.0, '#101010');
+        grad.addColorStop(0.5, '#e8e8e8');
+        grad.addColorStop(1.0, '#101010');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, 0, colW, 512);
+      }
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      for (let y = 20; y < 512; y += 26) {
+        ctx.fillRect(0, y, 512, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 2);
+      return tex;
+    }
+
+    function createDarkStoneTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4c5054';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Guanyinshan andesite grain noise
+      for (let i = 0; i < 3200; i++) {
+        const v = Math.floor(Math.random() * 55 + 55);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+
+      // Subtle carved stone block seams
+      ctx.strokeStyle = 'rgba(25, 28, 30, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 4, 248, 248);
+      ctx.strokeStyle = 'rgba(130, 136, 142, 0.35)';
+      ctx.strokeRect(10, 10, 236, 236);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createPlazaTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7e7d79';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Granite plaza paving slabs
+      const step = 64;
+      for (let y = 0; y < 512; y += step) {
+        for (let x = 0; x < 512; x += step) {
+          const shade = 115 + Math.floor(Math.random() * 22);
+          ctx.fillStyle = `rgb(${shade},${shade - 2},${shade - 5})`;
+          ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+        }
+      }
+      ctx.strokeStyle = '#575552';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 512; i += step) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4.5, 5.8);
+      return tex;
+    }
+
+    function createCourtyardTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#6f6e6a';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Diagonal stone tiles matching courtyard photo
+      ctx.strokeStyle = '#4e4d49';
+      ctx.lineWidth = 3;
+      for (let i = -512; i <= 1024; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 512, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i, 512); ctx.lineTo(i + 512, 0); ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 3);
+      return tex;
+    }
+
+    function createDragonPillarTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Deep dark charcoal-black Guanyinshan stone recessed background (深灰偏黑石底)
+      ctx.fillStyle = '#1b1e21';
+      ctx.fillRect(0, 0, 256, 512);
+
+      // Intertwining sculpted relief motifs in aged deep charcoal-gray
+      for (let i = 0; i < 18; i++) {
+        const y = i * 28 + 14;
+        ctx.strokeStyle = '#4f555b';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(75, y + 22, 180, y - 22, 256, y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#6d747b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, y - 2);
+        ctx.bezierCurveTo(75, y + 20, 180, y - 24, 256, y - 2);
+        ctx.stroke();
+      }
+
+      // Fine weathered andesite speckle
+      for (let i = 0; i < 1800; i++) {
+        const v = Math.floor(Math.random() * 60 + 25);
+        ctx.fillStyle = `rgba(${v},${v + 1},${v + 2},0.42)`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createStoneBumpTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#404040';
+      ctx.fillRect(0, 0, 256, 512);
+
+      // Deep relief bump ridges for dragon/plum-blossom carving
+      for (let i = 0; i < 22; i++) {
+        const y = i * 24;
+        ctx.strokeStyle = '#d8d8d8';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(80, y + 22, 176, y - 22, 256, y + 8);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#181818';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, y + 8);
+        ctx.bezierCurveTo(80, y + 30, 176, y - 14, 256, y + 16);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 2400; i++) {
+        const v = Math.floor(Math.random() * 140 + 40);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createCoupletTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Deep gray Guanyinshan stone
+      ctx.fillStyle = '#44484b';
+      ctx.fillRect(0, 0, 128, 512);
+
+      // Recessed carved border frame
+      ctx.strokeStyle = '#25282a';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(12, 18, 104, 476);
+      ctx.strokeStyle = '#6c7276';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(18, 24, 92, 464);
+
+      // Carved calligraphy characters (陰刻楷書對聯)
+      const chars = ['清', '水', '慈', '航', '普', '度', '三', '峽', '群', '生'];
+      ctx.fillStyle = '#cfd4d8';
+      ctx.font = 'bold 34px "Noto Serif TC", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      chars.forEach((ch, idx) => {
+        ctx.fillText(ch, 64, 58 + idx * 43);
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      return tex;
+    }
+
+    function createGoldCarvingTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+
+      // Deep lacquer red & gold carved background
+      ctx.fillStyle = '#4a1b0c';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Golden filigree lattice (金雕藻井紋樣)
+      ctx.strokeStyle = '#e8b948';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 8; i++) {
+        const inset = i * 14 + 8;
+        ctx.strokeRect(inset, inset, 256 - inset * 2, 256 - inset * 2);
+      }
+
+      // Golden floral medallions
+      ctx.fillStyle = '#f5d061';
+      for (let y = 32; y < 256; y += 64) {
+        for (let x = 32; x < 256; x += 64) {
+          ctx.beginPath();
+          ctx.arc(x, y, 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createFriezeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+
+      // Weathered sage-green glazed top & bottom borders (古樸灰綠琉璃邊框)
+      ctx.fillStyle = '#3f5c45';
+      ctx.fillRect(0, 0, 512, 128);
+
+      // Aged stone-slate recessed Shuichedu panel (斑駁深灰水車堵背景)
+      ctx.fillStyle = '#363532';
+      ctx.fillRect(0, 20, 512, 88);
+
+      // Muted historical polychrome Jiannian figures & auspicious motifs
+      const palette = ['#465678', '#7d463c', '#4a6b58', '#8a7248', '#686b66', '#564761'];
+      for (let x = 24; x < 512; x += 44) {
+        ctx.fillStyle = palette[(Math.floor(x / 44)) % palette.length];
+        ctx.beginPath();
+        ctx.arc(x, 66, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#8d8676';
+        ctx.beginPath();
+        ctx.arc(x + 11, 56, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle weathered patina speckle
+      for (let i = 0; i < 600; i++) {
+        ctx.fillStyle = 'rgba(25, 22, 18, 0.25)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 128, 3, 2);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 1);
+      return tex;
+    }
+
+    function createBlueJiannianTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 256;
+      const ctx = c.getContext('2d');
+
+      // Natural weathered charcoal gray-black ridge band matching the original ridge tone (原本的自然灰黑色)
+      ctx.fillStyle = '#54595f';
+      ctx.fillRect(0, 0, 1024, 256);
+
+      // Aged slate ceramic & stone tessellation speckles
+      for (let i = 0; i < 1600; i++) {
+        const shades = ['#474c52', '#5c6269', '#676d75', '#42474d', '#60666d'];
+        ctx.fillStyle = shades[i % shades.length];
+        ctx.fillRect(Math.random() * 1024, Math.random() * 256, 6 + Math.random() * 10, 4 + Math.random() * 8);
+      }
+
+      // Subtle weathered gray embossed cloud scroll vines
+      ctx.lineWidth = 5;
+      for (let x = 32; x < 1024; x += 96) {
+        ctx.strokeStyle = '#787f87';
+        ctx.beginPath();
+        ctx.arc(x, 128 + Math.sin(x * 0.03) * 28, 34, 0, Math.PI * 1.4);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#686f77';
+        ctx.beginPath();
+        ctx.arc(x + 40, 120 - Math.sin(x * 0.03) * 24, 24, Math.PI * 0.4, Math.PI * 1.8);
+        ctx.stroke();
+      }
+
+      // Subtle weathered relief flecks across the gray-black frieze
+      for (let x = 48; x < 1024; x += 64) {
+        ctx.fillStyle = '#5c6269';
+        ctx.beginPath();
+        ctx.ellipse(x, 145 + (x % 32) - 16, 18, 9, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#7b828a';
+        ctx.beginPath();
+        ctx.arc(x + 12, 120, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Charcoal-gray top & bottom border moldings
+      ctx.fillStyle = '#464b51';
+      ctx.fillRect(0, 0, 1024, 22);
+      ctx.fillStyle = '#5c6269';
+      ctx.fillRect(0, 234, 1024, 22);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createDragonScaleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+
+      // Aged jade-gray ceramic base matching 屋頂_左/右.jpg
+      ctx.fillStyle = '#6f7770';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Overlapping semicircular ceramic dragon scales
+      const r = 16;
+      for (let row = 0; row < 20; row++) {
+        const y = row * 14;
+        const offsetX = (row % 2) * r;
+        for (let col = -1; col < 10; col++) {
+          const x = col * (r * 2) + offsetX;
+          const grad = ctx.createRadialGradient(x, y - 4, 2, x, y, r);
+          grad.addColorStop(0, '#a6b0a4');
+          grad.addColorStop(0.65, '#6b756b');
+          grad.addColorStop(1, '#363d37');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI);
+          ctx.fill();
+          ctx.strokeStyle = '#2b302c';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 2);
+      return tex;
+    }
+
+    function initMaterials() {
+      const roofTex = createRoofTileTexture();
+      const roofBump = createRoofTileBumpTexture();
+      const darkStoneTex = createDarkStoneTexture();
+      const plazaTex = createPlazaTexture();
+      const courtyardTex = createCourtyardTexture();
+      const dragonTex = createDragonPillarTexture();
+      const stoneBump = createStoneBumpTexture();
+      const coupletTex = createCoupletTexture();
+      const goldTex = createGoldCarvingTexture();
+      const friezeTex = createFriezeTexture();
+      const blueJiannianTex = createBlueJiannianTexture();
+      const dragonScaleTex = createDragonScaleTexture();
+
+      MAT = {
+        roof: new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofBump, bumpScale: 0.08, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide }),
+        roofRibDark: new THREE.MeshStandardMaterial({ color: 0x7a3c1d, roughness: 0.68, metalness: 0.06 }),
+        roofRibOchre: new THREE.MeshStandardMaterial({ color: 0x914c24, roughness: 0.66, metalness: 0.06 }),
+        roofGreen: new THREE.MeshStandardMaterial({ color: 0x3f634c, roughness: 0.45, metalness: 0.12 }),
+        ridge: new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 0.55, metalness: 0.1 }),
+        ridgeDark: new THREE.MeshStandardMaterial({ color: 0x585e64, roughness: 0.72, metalness: 0.08 }),
+        flamePearl: new THREE.MeshStandardMaterial({ color: 0x5c181d, emissive: 0x240608, emissiveIntensity: 0.35, roughness: 0.22, metalness: 0.28 }),
+        flameRed: new THREE.MeshStandardMaterial({ color: 0xc94732, roughness: 0.42, metalness: 0.12 }),
+        flameTip: new THREE.MeshStandardMaterial({ color: 0xdcd7cf, roughness: 0.48, metalness: 0.1 }),
+        burnerBody: new THREE.MeshStandardMaterial({ color: 0x7c4f3e, roughness: 0.48, metalness: 0.46 }),
+        burnerRoof: new THREE.MeshStandardMaterial({ color: 0xc28779, roughness: 0.56, metalness: 0.16 }),
+        burnerGold: new THREE.MeshStandardMaterial({ color: 0xe0bd5e, roughness: 0.36, metalness: 0.62 }),
+        burnerJade: new THREE.MeshStandardMaterial({ color: 0x52806a, roughness: 0.46, metalness: 0.24 }),
+        burnerPost: new THREE.MeshStandardMaterial({ color: 0x3b2a25, roughness: 0.52, metalness: 0.58 }),
+        frieze: new THREE.MeshStandardMaterial({ map: friezeTex, roughness: 0.55, metalness: 0.08 }),
+        blueJiannian: new THREE.MeshStandardMaterial({ map: blueJiannianTex, roughness: 0.72, metalness: 0.08 }),
+        dragonScale: new THREE.MeshStandardMaterial({ map: dragonScaleTex, bumpMap: dragonScaleTex, bumpScale: 0.05, roughness: 0.48, metalness: 0.15 }),
+        dragonBelly: new THREE.MeshStandardMaterial({ color: 0x8a8c84, roughness: 0.58, metalness: 0.1 }),
+        dragonEye: new THREE.MeshStandardMaterial({ color: 0x7d827d, roughness: 0.52, metalness: 0.14 }),
+        dragonBrow: new THREE.MeshStandardMaterial({ color: 0x525753, roughness: 0.6, metalness: 0.12 }),
+        dragonDorsal: new THREE.MeshStandardMaterial({ color: 0xb56d7e, roughness: 0.45, metalness: 0.12 }),
+        dragonHorn: new THREE.MeshStandardMaterial({ color: 0x7c7e76, roughness: 0.55, metalness: 0.14 }),
+        ceramicBlue: new THREE.MeshStandardMaterial({ color: 0x2c47a8, roughness: 0.25, metalness: 0.18 }),
+        ceramicCyan: new THREE.MeshStandardMaterial({ color: 0x35a8a0, roughness: 0.28, metalness: 0.16 }),
+        ceramicGreen: new THREE.MeshStandardMaterial({ color: 0x35754a, roughness: 0.38, metalness: 0.14 }),
+        ceramicRed: new THREE.MeshStandardMaterial({ color: 0xc92c2c, roughness: 0.3, metalness: 0.14 }),
+        ceramicOrange: new THREE.MeshStandardMaterial({ color: 0xcf6a22, roughness: 0.35, metalness: 0.14 }),
+        ceramicYellow: new THREE.MeshStandardMaterial({ color: 0xe6be3a, roughness: 0.35, metalness: 0.16 }),
+        ceramicWhite: new THREE.MeshStandardMaterial({ color: 0xe2dfd8, roughness: 0.4, metalness: 0.1 }),
+        ceramicPink: new THREE.MeshStandardMaterial({ color: 0xd98aa0, roughness: 0.35, metalness: 0.12 }),
+        terracottaTile: new THREE.MeshStandardMaterial({ color: 0x7f3f23, roughness: 0.65, metalness: 0.06 }),
+        dishuiGreen: new THREE.MeshStandardMaterial({ color: 0x566c5a, roughness: 0.52, metalness: 0.14 }),
+        weatheredFascia: new THREE.MeshStandardMaterial({ color: 0x676f63, roughness: 0.82, metalness: 0.05 }),
+        agedDougong: new THREE.MeshStandardMaterial({ color: 0x3e2118, roughness: 0.72, metalness: 0.08 }),
+        paitouStone: new THREE.MeshStandardMaterial({ color: 0x60666c, roughness: 0.72, metalness: 0.08 }),
+        paitouDark: new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.76, metalness: 0.08 }),
+        paitouMid: new THREE.MeshStandardMaterial({ color: 0x787e85, roughness: 0.68, metalness: 0.1 }),
+        wireMetal: new THREE.MeshStandardMaterial({ color: 0xbcc4cc, roughness: 0.35, metalness: 0.85 }),
+        darkStone: new THREE.MeshStandardMaterial({ map: darkStoneTex, bumpMap: stoneBump, bumpScale: 0.04, roughness: 0.8, metalness: 0.05 }),
+        stoneCore: new THREE.MeshStandardMaterial({ color: 0x1c1f22, roughness: 0.92, metalness: 0.04 }),
+        stoneRelief: new THREE.MeshStandardMaterial({ color: 0x4b5054, bumpMap: stoneBump, bumpScale: 0.06, roughness: 0.68, metalness: 0.1 }),
+        coupletStone: new THREE.MeshStandardMaterial({ map: coupletTex, roughness: 0.78, metalness: 0.06 }),
+        lightStone: new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.72, metalness: 0.05 }),
+        smoothRoundStone: new THREE.MeshStandardMaterial({ color: 0xc8c4bc, roughness: 0.45, metalness: 0.06 }),
+        plaza: new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.88, metalness: 0.02 }),
+        courtyard: new THREE.MeshStandardMaterial({ map: courtyardTex, roughness: 0.85, metalness: 0.04 }),
+        dragonPillar: new THREE.MeshStandardMaterial({ map: dragonTex, bumpMap: stoneBump, bumpScale: 0.09, roughness: 0.7, metalness: 0.1 }),
+        redWood: new THREE.MeshStandardMaterial({ color: 0x8b2418, roughness: 0.5, metalness: 0.08 }),
+        quetiWood: new THREE.MeshStandardMaterial({ color: 0x5c2614, roughness: 0.48, metalness: 0.22 }),
+        darkWood: new THREE.MeshStandardMaterial({ color: 0x3b1e14, roughness: 0.65, metalness: 0.05 }),
+        gold: new THREE.MeshStandardMaterial({ color: 0xe6b43c, roughness: 0.28, metalness: 0.78 }),
+        goldCarving: new THREE.MeshStandardMaterial({ map: goldTex, roughness: 0.35, metalness: 0.65 }),
+        bronze: new THREE.MeshStandardMaterial({ color: 0x735231, roughness: 0.38, metalness: 0.68 }),
+        ironCage: new THREE.MeshStandardMaterial({ color: 0x2e2824, roughness: 0.45, metalness: 0.82 }),
+        plantRed: new THREE.MeshStandardMaterial({ color: 0xb82218, roughness: 0.55 }),
+        plantGreen: new THREE.MeshStandardMaterial({ color: 0x2d6b32, roughness: 0.75 }),
+        stanchionRed: new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.45 }),
+        lanternGlow: new THREE.MeshStandardMaterial({ color: 0xd9381e, emissive: 0x9e2208, emissiveIntensity: 0.45, roughness: 0.4 }),
+        cushion: new THREE.MeshStandardMaterial({ color: 0x5c3626, roughness: 0.85 })
+      };
+    }
+
+    // =========================================================================
+    // 2. ARCHITECTURAL COMPONENT BUILDERS
+    // =========================================================================
+
+    /**
+     * 建立多層次 3D 剪黏牡丹花簇 (3D Ceramic Peony Blossom Cluster)
+     */
+    function build3DPeonyCluster(petalMat, scale = 1.0) {
+      const g = new THREE.Group();
+      g.scale.setScalar(scale);
+      const mat = petalMat || MAT.ceramicRed;
+
+      // 碧綠剪黏花葉襯底
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + 0.35;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.03), MAT.ceramicGreen);
+        leaf.position.set(Math.cos(ang) * 0.14, Math.sin(ang) * 0.14, -0.02);
+        leaf.rotation.z = ang;
+        g.add(leaf);
+      }
+
+      // 外層大花瓣環
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.085, 6, 5), mat);
+        petal.scale.set(1.2, 0.85, 0.45);
+        petal.position.set(Math.cos(ang) * 0.10, Math.sin(ang) * 0.10, 0.02);
+        petal.rotation.z = ang;
+        g.add(petal);
+      }
+
+      // 內層立體包覆花瓣
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + 0.4;
+        const inner = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), mat);
+        inner.scale.set(1.0, 0.8, 0.6);
+        inner.position.set(Math.cos(ang) * 0.05, Math.sin(ang) * 0.05, 0.06);
+        g.add(inner);
+      }
+
+      // 金黃花蕊
+      const stamen = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), MAT.ceramicYellow);
+      stamen.position.z = 0.085;
+      g.add(stamen);
+
+      return g;
+    }
+
+    /**
+     * 建立 3D 展翅彩鳳雕塑 (Sculpted Jiannian Phoenix matching 屋頂_中.jpg)
+     * side = -1：左側彩鳳（面向中央 +X）；side = +1：右側彩鳳（面向中央 -X）
+     */
+    function build3DPhoenix(side = 1, scale = 1.0) {
+      const g = new THREE.Group();
+      g.scale.set(-side * scale, scale, scale);
+
+      // 鳳凰身軀
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), MAT.dragonScale);
+      body.scale.set(1.85, 0.9, 0.8);
+      g.add(body);
+
+      // 修長鳳頸與昂起鳳首
+      const neckCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.20, 0.02, 0),
+        new THREE.Vector3(0.32, 0.14, 0.02),
+        new THREE.Vector3(0.42, 0.22, 0.02)
+      ]);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 8, 0.045, 6, false), MAT.ceramicCyan));
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 7, 7), MAT.ceramicYellow);
+      head.position.set(0.45, 0.23, 0.02);
+      g.add(head);
+
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 4), MAT.ceramicOrange);
+      beak.rotation.z = -Math.PI / 2;
+      beak.position.set(0.54, 0.22, 0.02);
+      g.add(beak);
+
+      // 鳳冠羽翎
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.16, 4), MAT.ceramicRed);
+      crest.rotation.z = 0.85;
+      crest.position.set(0.38, 0.30, 0.02);
+      g.add(crest);
+
+      // 高舉展開之多色羽翼
+      const wingMats = [MAT.ceramicBlue, MAT.ceramicCyan, MAT.ceramicYellow, MAT.ceramicWhite];
+      for (let w = 0; w < 4; w++) {
+        const feather = new THREE.Mesh(new THREE.BoxGeometry(0.34 - w * 0.04, 0.06, 0.03), wingMats[w]);
+        feather.position.set(-0.02 - w * 0.04, 0.22 + w * 0.04, 0.05);
+        feather.rotation.z = 0.72 - w * 0.18;
+        g.add(feather);
+      }
+
+      // 華麗舒展之七彩長尾翎
+      const tailMats = [MAT.ceramicYellow, MAT.ceramicCyan, MAT.ceramicWhite, MAT.ceramicPink, MAT.ceramicBlue];
+      for (let t = 0; t < 5; t++) {
+        const ySpread = (t - 2) * 0.075;
+        const tailCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.20, 0.0, 0),
+          new THREE.Vector3(-0.62, ySpread * 0.7 + 0.05, 0.02),
+          new THREE.Vector3(-1.12, ySpread * 1.35 - 0.04, 0.01)
+        ]);
+        const plume = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 10, 0.026, 5, false), tailMats[t]);
+        g.add(plume);
+      }
+
+      return g;
+    }
+
+    /**
+     * 建立鏤空西施脊窗上的立體瑞獸雕塑（瑞鹿、吉象、青鱗獸、瑞獅）
+     */
+    function buildMythicalRidgeBeast(type = 'deer', scale = 1.0) {
+      const g = new THREE.Group();
+      g.scale.setScalar(scale);
+
+      let bodyMat = MAT.paitouStone;
+      if (type === 'green_beast') bodyMat = MAT.ceramicGreen;
+      else if (type === 'tiger') bodyMat = MAT.ridgeDark;
+      else if (type === 'elephant') bodyMat = MAT.ridge;
+
+      // 四肢
+      [[-0.14, 0.05], [0.14, 0.05], [-0.14, -0.05], [0.14, -0.05]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(
+          new THREE.CylinderGeometry(type === 'elephant' ? 0.045 : 0.028, type === 'elephant' ? 0.05 : 0.024, 0.22, 6),
+          bodyMat
+        );
+        leg.position.set(lx, 0.11, lz);
+        g.add(leg);
+      });
+
+      // 身軀
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(type === 'elephant' ? 0.16 : 0.125, 8, 7), bodyMat);
+      torso.scale.set(1.55, 0.92, 0.85);
+      torso.position.set(0, 0.24, 0);
+      g.add(torso);
+
+      // 依種類雕刻頭頸特徵
+      if (type === 'elephant') {
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 7), bodyMat);
+        head.position.set(0.22, 0.28, 0);
+        g.add(head);
+        const trunkCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.30, 0.27, 0),
+          new THREE.Vector3(0.36, 0.18, 0),
+          new THREE.Vector3(0.32, 0.10, 0)
+        ]);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 8, 0.032, 5, false), bodyMat));
+        [-0.09, 0.09].forEach(ez => {
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.02), bodyMat);
+          ear.position.set(0.19, 0.28, ez);
+          g.add(ear);
+        });
+      } else if (type === 'deer') {
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.20, 6), bodyMat);
+        neck.position.set(0.17, 0.35, 0);
+        neck.rotation.z = -0.35;
+        g.add(neck);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 7, 6), bodyMat);
+        head.scale.set(1.3, 0.85, 0.8);
+        head.position.set(0.24, 0.44, 0);
+        g.add(head);
+        [-0.03, 0.03].forEach(az => {
+          const antler = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.15, 4), MAT.dragonHorn);
+          antler.position.set(0.20, 0.54, az);
+          antler.rotation.z = 0.25;
+          g.add(antler);
+        });
+      } else {
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 7), type === 'tiger' ? MAT.ceramicYellow : MAT.ceramicCyan);
+        head.position.set(0.22, 0.34, 0);
+        g.add(head);
+        const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), type === 'green_beast' ? MAT.ceramicCyan : MAT.dragonScale);
+        mane.position.set(0.16, 0.34, 0);
+        g.add(mane);
+        const tailCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.18, 0.26, 0),
+          new THREE.Vector3(-0.28, 0.36, 0),
+          new THREE.Vector3(-0.22, 0.44, 0)
+        ]);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 8, 0.024, 5, false), bodyMat));
+      }
+
+      return g;
+    }
+
+    /**
+     * 建立屋脊／屋簷前緣 3D 紅陶圓瓦當與深綠尖尾滴水瓦列 (Wadang & Dishui Row)
+     */
+    function buildEaveWadangRow(width, y, z, scale = 1.0, curveLift = 0.0, refHalfW = null, arcExp = 2.25) {
+      const g = new THREE.Group();
+      const step = 0.36 * scale;
+      const count = Math.max(4, Math.floor(width / step));
+      const normHalfW = Math.max(0.001, refHalfW || (width * 0.5));
+
+      // 共用幾何體以維持流暢效能
+      const wadangGeo = new THREE.CylinderGeometry(0.105 * scale, 0.11 * scale, 0.09 * scale, 10);
+      wadangGeo.rotateX(Math.PI / 2);
+      const wadangRimGeo = new THREE.TorusGeometry(0.075 * scale, 0.022 * scale, 5, 10);
+      const dishuiGeo = new THREE.ConeGeometry(0.125 * scale, 0.16 * scale, 4);
+      dishuiGeo.rotateX(Math.PI);
+      dishuiGeo.rotateY(Math.PI / 4);
+
+      for (let i = 0; i <= count; i++) {
+        const u = i / count;
+        const rx = (u - 0.5) * width;
+        const nx = Math.min(1.0, Math.abs(rx) / normHalfW);
+        const lift = Math.pow(nx, arcExp) * curveLift;
+
+        const wMesh = new THREE.Mesh(wadangGeo, MAT.terracottaTile);
+        wMesh.position.set(rx, y + lift + 0.05 * scale, z);
+        g.add(wMesh);
+
+        const wRim = new THREE.Mesh(wadangRimGeo, MAT.ridgeDark);
+        wRim.position.set(rx, y + lift + 0.05 * scale, z + 0.048 * scale);
+        g.add(wRim);
+
+        if (i < count) {
+          const dx = rx + step * 0.5;
+          const dnx = Math.min(1.0, Math.abs(dx) / normHalfW);
+          const dLift = Math.pow(dnx, arcExp) * curveLift;
+          const dMesh = new THREE.Mesh(dishuiGeo, MAT.dishuiGreen);
+          dMesh.scale.set(1.18, 1.0, 0.38);
+          dMesh.position.set(dx, y + dLift - 0.03 * scale, z + 0.02 * scale);
+          g.add(dMesh);
+        }
+      }
+
+      return g;
+    }
+
+    /**
+     * 建立閩南傳統起翹曲坡屋頂 (Concave Curved Temple Roof with Matching U-Arc & Ridge)
+     */
+    function buildCurvedRoof(width, depth, height, opts = {}) {
+      const g = new THREE.Group();
+      const halfW = width * 0.5;
+      const halfD = depth * 0.5;
+      const swallowtail = opts.swallowtail !== false;
+      const ridgeScale = opts.ridgeScale !== undefined
+        ? opts.ridgeScale
+        : Math.min(1.12, Math.max(0.68, width / 10.6));
+      const arcExp = 2.25;
+
+      // 統一屋脊與簷口上翹弧度，使瓦面弧度與上方雙龍剪黏正脊緊密重合（對照 屋頂_裝飾和屋頂連接細節.jpg）
+      const ridgeArcLift = opts.heroRidge
+        ? 1.18 * ridgeScale
+        : (swallowtail ? Math.min(0.88, width * 0.072) : 0.14);
+      const eaveArcLift = opts.heroRidge
+        ? 1.12 * ridgeScale
+        : (swallowtail ? Math.min(0.92, width * 0.076) : 0.14);
+
+      function getRoofSurfaceY(vx, vz) {
+        const nx = Math.min(1.0, Math.abs(vx) / halfW);
+        const nz = Math.min(1.0, Math.abs(vz) / halfD);
+        // 中脊 (nz=0) 最高，往前後簷口凹面垂降；全屋面由中央往左右兩端呈對稱弧狀上翹
+        const slopeY = height * Math.pow(Math.max(0, 1 - nz), 1.38);
+        const uArc = Math.pow(nx, arcExp) * (ridgeArcLift * (1 - nz) + eaveArcLift * nz);
+        return slopeY + uArc;
+      }
+
+      // 1. 曲面凹坡弧狀瓦頂 (PlaneGeometry 依統一弧面公式計算每個頂點高度)
+      const segX = 28;
+      const segZ = 16;
+      const roofGeo = new THREE.PlaneGeometry(width, depth, segX, segZ);
+      roofGeo.rotateX(-Math.PI / 2);
+      const pos = roofGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        pos.setY(i, getRoofSurfaceY(vx, vz));
+      }
+      roofGeo.computeVertexNormals();
+
+      const roofMesh = new THREE.Mesh(roofGeo, MAT.roof);
+      roofMesh.castShadow = true;
+      roofMesh.receiveShadow = true;
+      g.add(roofMesh);
+
+      // 2. 左右山牆木封板 (完全沿弧狀屋坡輪廓裁切，不突出於起翹屋簷之下)
+      [-1, 1].forEach(side => {
+        const gx = side * (halfW * 0.985);
+        const yCorner = getRoofSurfaceY(gx, halfD);
+        const gableShape = new THREE.Shape();
+        gableShape.moveTo(-halfD * 0.96, yCorner);
+        const gSteps = 12;
+        for (let i = 0; i <= gSteps; i++) {
+          const gz = -halfD * 0.96 + (i / gSteps) * (halfD * 1.92);
+          gableShape.lineTo(gz, getRoofSurfaceY(gx, gz));
+        }
+        gableShape.lineTo(halfD * 0.96, yCorner);
+        gableShape.closePath();
+        const gableGeo = new THREE.ShapeGeometry(gableShape);
+        gableGeo.rotateY(Math.PI / 2);
+        const gableMat = MAT.darkWood.clone();
+        gableMat.side = THREE.DoubleSide;
+        const gableMesh = new THREE.Mesh(gableGeo, gableMat);
+        gableMesh.position.x = gx;
+        g.add(gableMesh);
+      });
+
+      // 3. 四角垂脊線條 (緊貼弧狀瓦面邊緣，消除懸空與多餘外凸)
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const pts = [];
+        const steps = 10;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const hx = sx * halfW * (0.985 + t * 0.012);
+          const hz = sz * halfD * t;
+          pts.push(new THREE.Vector3(hx, getRoofSurfaceY(hx, hz) + 0.065, hz));
+        }
+        const hipCurve = new THREE.CatmullRomCurve3(pts);
+        const hip = new THREE.Mesh(new THREE.TubeGeometry(hipCurve, 14, 0.068, 6, false), MAT.ridgeDark);
+        g.add(hip);
+      });
+
+      // 4. 前後簷口 3D 瓦當與滴水列 (使用與瓦面完全相同的弧度參數)
+      if (opts.withEaveTiles) {
+        const frontEave = buildEaveWadangRow(width * 0.96, 0.02, halfD * 0.99, 0.85, eaveArcLift, halfW, arcExp);
+        g.add(frontEave);
+        const backEave = buildEaveWadangRow(width * 0.96, 0.02, halfD * 0.99, 0.85, eaveArcLift, halfW, arcExp);
+        backEave.rotation.y = Math.PI;
+        g.add(backEave);
+      }
+
+      // 5. 前簷弧形綠色琉璃剪黏簷帶 (水車堵裝飾帶)
+      if (opts.withFrieze) {
+        const friezeGeo = new THREE.BoxGeometry(width * 0.92, 0.42, 0.16, 20, 1, 1);
+        const fPos = friezeGeo.attributes.position;
+        for (let i = 0; i < fPos.count; i++) {
+          const fx = fPos.getX(i);
+          const nx = Math.min(1.0, Math.abs(fx) / halfW);
+          fPos.setY(i, fPos.getY(i) + Math.pow(nx, arcExp) * eaveArcLift * 0.88);
+        }
+        friezeGeo.computeVertexNormals();
+        const frieze = new THREE.Mesh(friezeGeo, MAT.frieze);
+        frieze.position.set(0, -0.22, halfD * 0.88);
+        g.add(frieze);
+      }
+
+      // 6. 正脊雕塑分級：英雄級三層剪黏正脊 / 標準雙龍搶珠燕尾脊 / 重簷下層無外露正脊
+      if (opts.heroRidge) {
+        g.add(buildOrnateRoofRidge(width, height, ridgeScale, ridgeArcLift, arcExp));
+      } else if (!opts.noMainRidgeBar) {
+        // 基本起翹深灰主脊 (緊貼瓦面弧度，兩端自然上揚成燕尾)
+        const rPts = [];
+        const tailExtra = swallowtail ? 0.52 : 0.08;
+        const spanMult = swallowtail ? 1.04 : 0.98;
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          const rx = (t - 0.5) * width * spanMult;
+          const nx = Math.abs(rx) / halfW;
+          const baseLift = Math.pow(Math.min(1.0, nx), arcExp) * ridgeArcLift;
+          const tipLift = nx > 0.88 ? Math.pow(nx - 0.88, 1.5) * tailExtra * 14 : 0;
+          rPts.push(new THREE.Vector3(rx, height + 0.08 + baseLift + tipLift, 0));
+        }
+        const rCurve = new THREE.CatmullRomCurve3(rPts);
+        const mainBar = new THREE.Mesh(new THREE.TubeGeometry(rCurve, 26, 0.12, 6, false), MAT.ridgeDark);
+        mainBar.castShadow = true;
+        g.add(mainBar);
+
+        if (opts.ornateRidge) {
+          // 中央火焰火珠與簡化對稱雙龍剪影
+          const pearl = buildFlamingPearlSculpture(0.62);
+          pearl.position.set(0, height + 0.16, 0);
+          g.add(pearl);
+
+          [-1, 1].forEach(side => {
+            const x1 = side * width * 0.34;
+            const x2 = side * width * 0.23;
+            const x3 = side * width * 0.14;
+            const x4 = side * width * 0.08;
+            const dCurve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(x1, height + 0.42 + Math.pow(Math.abs(x1) / halfW, arcExp) * ridgeArcLift, 0),
+              new THREE.Vector3(x2, height + 0.58 + Math.pow(Math.abs(x2) / halfW, arcExp) * ridgeArcLift, 0),
+              new THREE.Vector3(x3, height + 0.34 + Math.pow(Math.abs(x3) / halfW, arcExp) * ridgeArcLift, 0),
+              new THREE.Vector3(x4, height + 0.56 + Math.pow(Math.abs(x4) / halfW, arcExp) * ridgeArcLift, 0)
+            ]);
+            g.add(new THREE.Mesh(new THREE.TubeGeometry(dCurve, 12, 0.085, 6, false), MAT.dragonScale));
+          });
+        }
+      }
+
+      if (opts.rotateY) {
+        g.rotation.y = opts.rotateY;
+      }
+      return g;
+    }
+
+    /**
+     * 建立前殿第二層重簷與牌頭細部雕塑（可套用於中央三川門與左右龍、虎門廳）
+     * 含：重簷間深紅褐多層斗拱、灰綠琉璃水車堵、兩對垂花吊筒、
+     *     斑駁灰綠弧形封簷板、角隅石獅，以及左右垂脊立體亭台樓閣「牌頭」剪黏
+     */
+    function buildFrontSecondRoofDetails(cfg = {}) {
+      const g = new THREE.Group();
+      const centerX = cfg.centerX || 0;
+      const zCenter = cfg.zCenter !== undefined ? cfg.zCenter : 13.0;
+      const lowerW = cfg.lowerW || 13.2;
+      const lowerDepth = cfg.lowerDepth || 8.6;
+      const lowerRoofY = cfg.lowerRoofY !== undefined ? cfg.lowerRoofY : 4.95;
+      const upperW = cfg.upperW || 9.6;
+      const upperDepth = cfg.upperDepth || 5.4;
+      const upperRoofY = cfg.upperRoofY !== undefined ? cfg.upperRoofY : 7.05;
+      const paitouOffsetX = cfg.paitouOffsetX !== undefined ? cfg.paitouOffsetX : (lowerW * 0.43);
+      const paitouScale = cfg.paitouScale || 0.92;
+
+      g.position.x = centerX;
+
+      // 1. 重簷夾層深紅褐多層鏤空斗拱與灰綠釉邊水車堵 (Clerestory Dougong & Shuichedu)
+      const clereZ = zCenter + upperDepth * 0.38;
+      const clereW = upperW * 0.94;
+      const clereMidY = (lowerRoofY + 0.78 + upperRoofY + 0.12) * 0.5;
+      const clereH = Math.max(1.15, (upperRoofY + 0.12) - (lowerRoofY + 0.72));
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(clereW, clereH, 0.32), MAT.darkWood);
+      backWall.position.set(0, clereMidY, clereZ);
+      g.add(backWall);
+
+      const friezeY = lowerRoofY + 1.22;
+      const friezePanel = new THREE.Mesh(new THREE.BoxGeometry(clereW * 0.96, 0.46, 0.14), MAT.frieze);
+      friezePanel.position.set(0, friezeY, clereZ + 0.20);
+      g.add(friezePanel);
+
+      // 灰綠琉璃上下收邊線腳
+      [friezeY - 0.25, friezeY + 0.25].forEach(ty => {
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(clereW * 0.98, 0.09, 0.22), MAT.ceramicGreen);
+        trim.position.set(0, ty, clereZ + 0.22);
+        g.add(trim);
+      });
+
+      // 上排深暗紅褐多層次斗拱網目 (Multi-tiered Carved Dougong Lattice)
+      const dougongY = upperRoofY - 0.32;
+      const dougongCount = Math.max(11, Math.round(clereW / 0.52));
+      for (let i = 0; i < dougongCount; i++) {
+        const dx = ((i / (dougongCount - 1)) - 0.5) * (clereW * 0.92);
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.35, 0.30), MAT.agedDougong);
+        bracket.position.set(dx, dougongY, clereZ + 0.26);
+        g.add(bracket);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.12, 0.36), MAT.quetiWood);
+        cap.position.set(dx, dougongY + 0.21, clereZ + 0.30);
+        g.add(cap);
+      }
+
+      // 重簷上簷四組垂花吊筒 (2 對立體木雕花籃)
+      const basketZ = zCenter + upperDepth * 0.472;
+      [-0.44, -0.30, 0.30, 0.44].forEach(ratio => {
+        const px = ratio * upperW;
+        const basket = new THREE.Group();
+        basket.position.set(px, upperRoofY - 0.36, basketZ);
+        const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.34), MAT.agedDougong);
+        basket.add(topCap);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.40, 8), MAT.quetiWood);
+        body.position.y = -0.30;
+        basket.add(body);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.024, 5, 10), MAT.gold);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -0.28;
+        basket.add(ring);
+        const drop = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.19, 6), MAT.gold);
+        drop.rotation.x = Math.PI;
+        drop.position.y = -0.57;
+        basket.add(drop);
+        g.add(basket);
+      });
+
+      // 2. 下層屋簷前緣斑駁灰綠弧形封簷板（與下層弧狀屋頂完全貼合）與角隅石雕獅座
+      const lowerEaveLift = Math.min(0.92, lowerW * 0.076);
+      const fasciaGeo = new THREE.BoxGeometry(lowerW * 0.975, 0.36, 0.16, 24, 1, 1);
+      const fPos = fasciaGeo.attributes.position;
+      for (let i = 0; i < fPos.count; i++) {
+        const vx = fPos.getX(i);
+        const nx = Math.min(1.0, Math.abs(vx) / (lowerW * 0.5));
+        fPos.setY(i, fPos.getY(i) + Math.pow(nx, 2.25) * lowerEaveLift);
+      }
+      fasciaGeo.computeVertexNormals();
+      const fascia = new THREE.Mesh(fasciaGeo, MAT.weatheredFascia);
+      fascia.position.set(0, lowerRoofY - 0.19, zCenter + lowerDepth * 0.484);
+      g.add(fascia);
+
+      // 封簷板兩端角隅守護小石獅座
+      [-(lowerW * 0.455), lowerW * 0.455].forEach(lx => {
+        g.add(buildDetailedStoneLion(lx, lowerRoofY - 0.08, zCenter + lowerDepth * 0.415, 1));
+      });
+
+      // 3. 左右垂脊立體亭台樓閣「牌頭」灰黑小塔雕塑 (貼合起翹後的第二層屋坡)
+      [-1, 1].forEach(side => {
+        const paitou = new THREE.Group();
+        paitou.position.set(side * paitouOffsetX, lowerRoofY + 1.10, zCenter + lowerDepth * 0.305);
+        paitou.scale.setScalar(paitouScale);
+
+        // 雙層灰黑石砌須彌基座
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.42, 1.15), MAT.paitouDark);
+        base.castShadow = true;
+        paitou.add(base);
+
+        // 迷你亭台四根灰黑小柱
+        [[-0.45, -0.35], [0.45, -0.35], [-0.45, 0.35], [0.45, 0.35]].forEach(([cx, cz]) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.78, 6), MAT.paitouMid);
+          col.position.set(cx, 0.58, cz);
+          paitou.add(col);
+        });
+
+        // 亭內古樸灰黑石雕人物
+        [-0.22, 0.22].forEach((fx, idx) => {
+          const fig = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.45, 6), idx === 0 ? MAT.paitouStone : MAT.paitouMid);
+          fig.position.set(fx, 0.44, 0.12);
+          paitou.add(fig);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), MAT.paitouMid);
+          head.position.set(fx, 0.72, 0.12);
+          paitou.add(head);
+        });
+
+        // 一層灰黑翹角小亭頂
+        const miniRoof1 = new THREE.Mesh(new THREE.ConeGeometry(0.92, 0.38, 4), MAT.paitouDark);
+        miniRoof1.rotation.y = Math.PI / 4;
+        miniRoof1.position.y = 1.10;
+        paitou.add(miniRoof1);
+
+        // 二層重閣與高揚灰黑寶頂
+        const upperTower = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.56, 6), MAT.paitouStone);
+        upperTower.position.y = 1.48;
+        paitou.add(upperTower);
+
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 6), MAT.paitouDark);
+        spire.position.y = 1.98;
+        paitou.add(spire);
+
+        // 外側飛揚灰黑捲雲石雕飾羽
+        for (let k = 0; k < 3; k++) {
+          const plume = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.52, 4), k === 0 ? MAT.paitouDark : MAT.paitouMid);
+          plume.position.set(side * (0.28 + k * 0.14), 1.62 + k * 0.12, 0);
+          plume.rotation.z = -side * (0.35 + k * 0.22);
+          paitou.add(plume);
+        }
+
+        // 牌頭前緣點綴灰黑浮雕小花飾
+        const fl = build3DPeonyCluster(MAT.paitouMid, 0.55);
+        fl.position.set(-side * 0.35, 0.24, 0.60);
+        paitou.add(fl);
+
+        g.add(paitou);
+      });
+
+      return g;
+    }
+
+    /**
+     * 建立英雄級觀音山石深透雕龍柱／百鳥朝梅柱 (Hero Openwork Dragon / Birds-and-Plum Stone Pillar)
+     */
+    function buildDragonPillar(height = 5.0, radius = 0.34, withCage = false, type = 'dragon') {
+      const g = new THREE.Group();
+      const baseH = 0.92;
+      const capH = 0.68;
+      const shaftH = Math.max(1.2, height - baseH - capH);
+
+      // 1. 多層雕花柱礎 (須彌方座、八角線腳、鼓形立體蓮瓣柱珠、頸環)
+      const sqPlinth = new THREE.Mesh(new THREE.BoxGeometry(radius * 3.1, 0.26, radius * 3.1), MAT.darkStone);
+      sqPlinth.position.y = 0.13;
+      sqPlinth.castShadow = true;
+      sqPlinth.receiveShadow = true;
+      g.add(sqPlinth);
+
+      const octBase = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.48, radius * 1.62, 0.20, 8), MAT.stoneRelief);
+      octBase.position.y = 0.36;
+      g.add(octBase);
+
+      const drumBead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.42, 14, 10), MAT.stoneRelief);
+      drumBead.scale.set(1, 0.56, 1);
+      drumBead.position.y = 0.62;
+      drumBead.castShadow = true;
+      g.add(drumBead);
+
+      // 鼓形柱珠外圈立體蓮瓣浮雕
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.34, 6, 5), MAT.darkStone);
+        petal.scale.set(0.75, 1.15, 0.65);
+        petal.position.set(Math.cos(a) * radius * 1.32, 0.60, Math.sin(a) * radius * 1.32);
+        g.add(petal);
+      }
+
+      const neckRing = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.10, radius * 1.24, 0.16, 12), MAT.darkStone);
+      neckRing.position.y = 0.85;
+      g.add(neckRing);
+
+      // 2. 內層深炭灰石芯與外層浮雕柱身
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.82, radius * 0.86, shaftH, 14), MAT.stoneCore);
+      core.position.y = baseH + shaftH * 0.5;
+      core.castShadow = true;
+      g.add(core);
+
+      const outerShaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.96, radius * 0.99, shaftH * 0.96, 16), MAT.dragonPillar);
+      outerShaft.position.y = baseH + shaftH * 0.5;
+      outerShaft.castShadow = true;
+      outerShaft.receiveShadow = true;
+      g.add(outerShaft);
+
+      // 3. 外層深透雕立體盤龍 或 百鳥朝梅浮雕
+      if (type === 'dragon') {
+        const dragonPts = [];
+        const turns = 2.15;
+        for (let i = 0; i <= 26; i++) {
+          const u = i / 26;
+          const ang = u * Math.PI * 2 * turns + 0.3;
+          const r = radius * (1.08 + Math.sin(u * Math.PI * 5) * 0.05);
+          dragonPts.push(new THREE.Vector3(Math.cos(ang) * r, baseH + 0.25 + u * (shaftH - 0.52), Math.sin(ang) * r));
+        }
+        const dragonCurve = new THREE.CatmullRomCurve3(dragonPts);
+        const dragonBody = new THREE.Mesh(new THREE.TubeGeometry(dragonCurve, 36, radius * 0.24, 7, false), MAT.stoneRelief);
+        dragonBody.castShadow = true;
+        g.add(dragonBody);
+
+        // 昂首龍頭與龍珠（朝向正前方 +Z）
+        const headY = baseH + shaftH * 0.72;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.72, radius * 0.56, radius * 0.82), MAT.stoneRelief);
+        head.position.set(0, headY, radius * 1.18);
+        g.add(head);
+
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.22, 8, 8), MAT.lightStone);
+        pearl.position.set(0, headY - radius * 0.52, radius * 1.24);
+        g.add(pearl);
+
+        // 環柱祥雲與龍爪浮雕塊
+        for (let k = 0; k < 10; k++) {
+          const a = k * 1.35;
+          const cy = baseH + 0.32 + (k / 10) * (shaftH - 0.64);
+          const cloud = new THREE.Mesh(new THREE.DodecahedronGeometry(radius * 0.24, 0), MAT.stoneRelief);
+          cloud.scale.set(1.2, 0.75, 1.0);
+          cloud.position.set(Math.cos(a) * radius * 1.10, cy, Math.sin(a) * radius * 1.10);
+          g.add(cloud);
+        }
+      } else {
+        // 百鳥朝梅柱：雙條交錯盤繞梅枝與梅花群鳥浮雕
+        for (let b = 0; b < 2; b++) {
+          const pts = [];
+          for (let i = 0; i <= 18; i++) {
+            const u = i / 18;
+            const ang = b * Math.PI + u * Math.PI * 2.5 + Math.sin(u * 8) * 0.25;
+            const r = radius * 1.04;
+            pts.push(new THREE.Vector3(Math.cos(ang) * r, baseH + 0.22 + u * (shaftH - 0.44), Math.sin(ang) * r));
+          }
+          const branch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, radius * 0.15, 6, false), MAT.stoneRelief);
+          g.add(branch);
+        }
+        // 梅花花團與石雕群鳥
+        for (let k = 0; k < 12; k++) {
+          const a = k * 1.15;
+          const py = baseH + 0.35 + (k / 12) * (shaftH - 0.65);
+          const ornament = new THREE.Mesh(
+            k % 3 === 0 ? new THREE.ConeGeometry(radius * 0.20, radius * 0.48, 5) : new THREE.DodecahedronGeometry(radius * 0.22, 0),
+            MAT.stoneRelief
+          );
+          ornament.position.set(Math.cos(a) * radius * 1.12, py, Math.sin(a) * radius * 1.12);
+          ornament.rotation.z = k % 3 === 0 ? 0.65 : 0;
+          g.add(ornament);
+        }
+      }
+
+      // 4. 柱底金屬防護圍籠 (古銅黑鐵直條欄杆與水平箍環)
+      if (withCage) {
+        const cageR = radius * 1.50;
+        const cageH = Math.min(1.55, shaftH * 0.42);
+        const cageBaseY = baseH - 0.06;
+        const barGeo = new THREE.CylinderGeometry(0.015, 0.015, cageH, 5);
+        const barCount = 14;
+        for (let i = 0; i < barCount; i++) {
+          const a = (i / barCount) * Math.PI * 2;
+          const bar = new THREE.Mesh(barGeo, MAT.ironCage);
+          bar.position.set(Math.cos(a) * cageR, cageBaseY + cageH * 0.5, Math.sin(a) * cageR);
+          g.add(bar);
+        }
+        [0.06, cageH * 0.52, cageH - 0.04].forEach(hy => {
+          const hoop = new THREE.Mesh(new THREE.TorusGeometry(cageR, 0.022, 5, 18), MAT.ironCage);
+          hoop.rotation.x = Math.PI / 2;
+          hoop.position.y = cageBaseY + hy;
+          g.add(hoop);
+        });
+      }
+
+      // 5. 多層蓮瓣雕花柱頭與上方朱紅短木柱 (櫨斗與紅柱頭)
+      const capStartY = baseH + shaftH;
+      const lotusCap1 = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.38, radius * 0.96, 0.24, 12), MAT.stoneRelief);
+      lotusCap1.position.y = capStartY + 0.12;
+      g.add(lotusCap1);
+
+      const lotusCap2 = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.5, 0.18, radius * 2.5), MAT.darkStone);
+      lotusCap2.position.y = capStartY + 0.33;
+      g.add(lotusCap2);
+
+      const redShortPost = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.66, 0.26, 10), MAT.redWood);
+      redShortPost.position.y = capStartY + 0.54;
+      g.add(redShortPost);
+
+      return g;
+    }
+
+    /**
+     * 建立陰刻楷書對聯方形石柱 (Square Couplet Pillar)
+     */
+    function buildCoupletPillar(height = 4.8, width = 0.52) {
+      const g = new THREE.Group();
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(width * 1.32, 0.48, width * 1.32), MAT.darkStone);
+      base.position.y = 0.24;
+      base.receiveShadow = true;
+      g.add(base);
+
+      const shaftH = height - 0.86;
+      const shaftMats = [
+        MAT.darkStone,
+        MAT.darkStone,
+        MAT.darkStone,
+        MAT.darkStone,
+        MAT.coupletStone,
+        MAT.coupletStone
+      ];
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(width, shaftH, width), shaftMats);
+      shaft.position.y = 0.48 + shaftH * 0.5;
+      shaft.castShadow = true;
+      g.add(shaft);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(width * 1.36, 0.22, width * 1.36), MAT.stoneRelief);
+      cap.position.y = height - 0.27;
+      g.add(cap);
+
+      const topRed = new THREE.Mesh(new THREE.BoxGeometry(width * 0.82, 0.18, width * 0.82), MAT.redWood);
+      topRed.position.y = height - 0.09;
+      g.add(topRed);
+
+      return g;
+    }
+
+    /**
+     * 建立內排淺灰暖白光滑圓石柱 (Inner Smooth Round Stone Pillar)
+     */
+    function buildInnerRoundPillar(height = 4.8, radius = 0.26) {
+      const g = new THREE.Group();
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.32, radius * 1.48, 0.45, 8), MAT.darkStone);
+      base.position.y = 0.225;
+      g.add(base);
+
+      const shaftH = height - 0.75;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.96, radius, shaftH, 16), MAT.smoothRoundStone);
+      shaft.position.y = 0.45 + shaftH * 0.5;
+      shaft.castShadow = true;
+      g.add(shaft);
+
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.28, radius * 1.0, 0.30, 12), MAT.redWood);
+      cap.position.y = height - 0.15;
+      g.add(cap);
+
+      return g;
+    }
+
+    /**
+     * 建立柱間鏤空雀替與員光木雕 (Queti & Yuanguang Openwork Timber Brackets)
+     */
+    function buildQuetiYuanguang(span = 3.2, y = 4.5, z = 0) {
+      const g = new THREE.Group();
+      g.position.set(0, y, z);
+
+      // 橫跨主員光木樑
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(span, 0.40, 0.26), MAT.quetiWood);
+      lintel.castShadow = true;
+      g.add(lintel);
+
+      // 員光中央貼金雕花板飾
+      const goldBand = new THREE.Mesh(new THREE.BoxGeometry(span * 0.82, 0.22, 0.29), MAT.goldCarving);
+      g.add(goldBand);
+
+      // 左右對稱波浪下垂鏤空雀替 (插角)
+      [-1, 1].forEach(side => {
+        const bracketW = Math.min(0.88, span * 0.28);
+        const q1 = new THREE.Mesh(new THREE.BoxGeometry(bracketW, 0.32, 0.22), MAT.quetiWood);
+        q1.position.set(side * (span * 0.5 - bracketW * 0.52), -0.32, 0);
+        g.add(q1);
+
+        const q2 = new THREE.Mesh(new THREE.BoxGeometry(bracketW * 0.58, 0.28, 0.20), MAT.gold);
+        q2.position.set(side * (span * 0.5 - bracketW * 0.30), -0.56, 0);
+        g.add(q2);
+      });
+
+      return g;
+    }
+
+    /**
+     * 建立廊簷成排立體垂花吊筒與斗拱 (Row of Hanging Carved Flower-Basket Eave Brackets)
+     */
+    function buildEaveBrackets(width = 12, y = 5.0, z = 0, scale = 1.0) {
+      const g = new THREE.Group();
+      g.position.set(0, y, z);
+
+      // 簷下承重橫木枋
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.26 * scale, 0.34 * scale), MAT.darkWood);
+      beam.castShadow = true;
+      g.add(beam);
+
+      const spacing = 1.65 * scale;
+      const count = Math.max(3, Math.floor(width / spacing));
+      for (let i = 0; i <= count; i++) {
+        const bx = ((i / count) - 0.5) * (width - 0.9 * scale);
+        const item = new THREE.Group();
+        item.position.set(bx, -0.10 * scale, 0.14 * scale);
+
+        // 上方斗拱承盤
+        const dougong = new THREE.Mesh(new THREE.BoxGeometry(0.42 * scale, 0.26 * scale, 0.38 * scale), MAT.quetiWood);
+        item.add(dougong);
+
+        // 中段八角鏤空垂花籃筒身
+        const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.14 * scale, 0.44 * scale, 8), MAT.quetiWood);
+        basket.position.y = -0.34 * scale;
+        item.add(basket);
+
+        // 金漆雕花束環
+        const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.17 * scale, 0.026 * scale, 5, 10), MAT.gold);
+        goldRing.rotation.x = Math.PI / 2;
+        goldRing.position.y = -0.32 * scale;
+        item.add(goldRing);
+
+        // 底部倒垂蓮花垂珠
+        const lotusDrop = new THREE.Mesh(new THREE.ConeGeometry(0.12 * scale, 0.22 * scale, 6), MAT.gold);
+        lotusDrop.rotation.x = Math.PI;
+        lotusDrop.position.y = -0.64 * scale;
+        item.add(lotusDrop);
+
+        g.add(item);
+      }
+
+      return g;
+    }
+
+    /**
+     * 建立階梯／屋簷角隅細緻觀音山石蹲坐石獅 (Detailed Guardian Stone Lion)
+     */
+    function buildDetailedStoneLion(x, y, z, facingSign = 1) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      if (facingSign < 0) g.rotation.y = Math.PI;
+
+      // 雕刻石座
+      const ped = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.56), MAT.darkStone);
+      ped.position.y = 0.12;
+      ped.receiveShadow = true;
+      g.add(ped);
+
+      // 蹲坐獅身
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 7), MAT.stoneRelief);
+      body.scale.set(0.95, 1.05, 1.32);
+      body.position.set(0, 0.38, -0.02);
+      body.castShadow = true;
+      g.add(body);
+
+      // 前肢
+      [-0.10, 0.10].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.24, 6), MAT.stoneRelief);
+        leg.position.set(lx, 0.34, 0.15);
+        g.add(leg);
+      });
+
+      // 獅頭與捲曲鬃毛
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), MAT.stoneRelief);
+      head.position.set(0, 0.56, 0.12);
+      g.add(head);
+
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.10), MAT.lightStone);
+      snout.position.set(0, 0.53, 0.24);
+      g.add(snout);
+
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.22, 6), MAT.stoneRelief);
+      tail.position.set(0, 0.44, -0.22);
+      tail.rotation.x = -0.5;
+      g.add(tail);
+
+      return g;
+    }
+
+    /**
+     * 建立中殿前廊紅盆金桔植栽與引導立牌 (Temple Porch Potted Plants & Stanchions)
+     */
+    function buildPorchProps(x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      // 喜氣紅陶高花盆
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.15, 0.42, 10), MAT.plantRed);
+      pot.position.y = 0.21;
+      pot.castShadow = true;
+      g.add(pot);
+
+      // 茂密綠葉樹冠
+      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 1), MAT.plantGreen);
+      foliage.scale.set(0.95, 1.35, 0.95);
+      foliage.position.y = 0.72;
+      g.add(foliage);
+
+      // 點綴金桔果實
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 5), i % 2 === 0 ? MAT.ceramicOrange : MAT.ceramicYellow);
+        fruit.position.set(Math.cos(a) * 0.25, 0.62 + (i % 3) * 0.14, Math.sin(a) * 0.25);
+        g.add(fruit);
+      }
+
+      // 旁側紅龍圍欄短立柱
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.62, 8), MAT.ironCage);
+      post.position.set(x < 0 ? 0.42 : -0.42, 0.31, 0.16);
+      g.add(post);
+      const postBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.04, 8), MAT.ironCage);
+      postBase.position.set(x < 0 ? 0.42 : -0.42, 0.02, 0.16);
+      g.add(postBase);
+
+      return g;
+    }
+
+    /**
+     * 建立雙龍中央「火焰火珠」雕塑 (Flaming Pearl & Radiating Wavy Flame Halo matching image_20323d.jpg)
+     * 含：深灰雲浪托座、暗紅光澤中央火珠、橘紅中空環圈、15道波浪漸層放射火焰光芒與下方展翅鳳紋飾
+     */
+    function buildFlamingPearlSculpture(scale = 1.0) {
+      const g = new THREE.Group();
+      g.scale.setScalar(scale);
+
+      // 1. Dark weathered ceramic cloud & wave cradle base (深灰雲浪托座)
+      const cradle = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.22, 0.42), MAT.ridgeDark);
+      cradle.position.y = 0.11;
+      cradle.castShadow = true;
+      g.add(cradle);
+
+      [-0.44, -0.22, 0, 0.22, 0.44].forEach((cx, idx) => {
+        const cloud = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.16 - Math.abs(idx - 2) * 0.015, 0),
+          idx % 2 === 0 ? MAT.ridgeDark : MAT.dragonScale
+        );
+        cloud.scale.set(1.25, 0.75, 0.85);
+        cloud.position.set(cx, 0.24, 0.02);
+        g.add(cloud);
+      });
+
+      // 2. Central Dark Glossy Maroon-Red Pearl (暗紅光澤火珠)
+      const pearlY = 0.68;
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), MAT.flamePearl);
+      pearl.position.set(0, pearlY, 0);
+      pearl.castShadow = true;
+      g.add(pearl);
+
+      // Small sculpted lotus cup cradling the bottom of the pearl
+      const lotusCup = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.12, 0.16, 10), MAT.ridgeDark);
+      lotusCup.position.set(0, pearlY - 0.24, 0);
+      g.add(lotusCup);
+
+      // 3. Open Circular Terracotta-Red Halo Ring leaving air gap around the pearl (中空橘紅火環)
+      const haloR = 0.44;
+      const haloRing = new THREE.Mesh(new THREE.TorusGeometry(haloR, 0.068, 8, 24, Math.PI * 1.38), MAT.flameRed);
+      haloRing.position.set(0, pearlY, 0);
+      haloRing.rotation.z = -Math.PI * 0.19;
+      haloRing.castShadow = true;
+      g.add(haloRing);
+
+      // Pale ceramic outer highlight trim hugging the halo ring
+      const outerRim = new THREE.Mesh(new THREE.TorusGeometry(haloR + 0.065, 0.032, 6, 24, Math.PI * 1.36), MAT.flameTip);
+      outerRim.position.set(0, pearlY, 0);
+      outerRim.rotation.z = -Math.PI * 0.18;
+      g.add(outerRim);
+
+      // 4. 15 Radiating Wavy Flame Tongues (15道波浪狀外射火焰光芒：基部橘紅、尖端淡銀白)
+      const rayCount = 15;
+      const startAng = -Math.PI * 0.14;
+      const endAng = Math.PI * 1.14;
+      for (let i = 0; i < rayCount; i++) {
+        const u = i / (rayCount - 1);
+        const ang = startAng + u * (endAng - startAng);
+        // Rays near the top peak are slightly taller, alternating long/medium like real flames
+        const centerBoost = Math.sin(u * Math.PI) * 0.22;
+        const altLen = (i % 2 === 0 ? 0.56 : 0.42) + centerBoost;
+        const dirX = Math.cos(ang);
+        const dirY = Math.sin(ang);
+        const perpX = -dirY;
+        const perpY = dirX;
+        const waveSign = i % 2 === 0 ? 1 : -1;
+
+        const r0 = haloR + 0.02;
+        const p0 = new THREE.Vector3(dirX * r0, pearlY + dirY * r0, 0);
+        const p1 = new THREE.Vector3(
+          dirX * (r0 + altLen * 0.36) + perpX * 0.055 * waveSign,
+          pearlY + dirY * (r0 + altLen * 0.36) + perpY * 0.055 * waveSign,
+          0
+        );
+        const p2 = new THREE.Vector3(
+          dirX * (r0 + altLen * 0.72) - perpX * 0.048 * waveSign,
+          pearlY + dirY * (r0 + altLen * 0.72) - perpY * 0.048 * waveSign,
+          0
+        );
+        const p3 = new THREE.Vector3(
+          dirX * (r0 + altLen) + perpX * 0.025 * waveSign,
+          pearlY + dirY * (r0 + altLen) + perpY * 0.025 * waveSign,
+          0
+        );
+
+        // Lower flame base segment (red-orange)
+        const baseCurve = new THREE.CatmullRomCurve3([p0, p1, p2.clone().lerp(p1, 0.35)]);
+        const baseMesh = new THREE.Mesh(new THREE.TubeGeometry(baseCurve, 6, 0.044, 5, false), MAT.flameRed);
+        g.add(baseMesh);
+
+        // Upper tapering flame tip segment (pale off-white/silver)
+        const tipCurve = new THREE.CatmullRomCurve3([p1, p2, p3]);
+        const tipMesh = new THREE.Mesh(new THREE.TubeGeometry(tipCurve, 8, 0.026, 5, false), MAT.flameTip);
+        g.add(tipMesh);
+
+        // Sharp flame point cone at the very tip
+        const tipCone = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.13, 4), MAT.flameTip);
+        tipCone.position.copy(p3);
+        tipCone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p3.clone().sub(p2).normalize());
+        g.add(tipCone);
+      }
+
+      // 5. Lower Spread-Winged Dark Crest Emblem perched right in front of the center ridge below the pearl
+      const emblemG = new THREE.Group();
+      emblemG.position.set(0, -0.18, 0.24);
+      const crestBody = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.42, 6), MAT.ridgeDark);
+      crestBody.rotation.x = Math.PI;
+      emblemG.add(crestBody);
+      [-1, 1].forEach(side => {
+        for (let w = 0; w < 3; w++) {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.32 - w * 0.05, 0.065, 0.05), w === 0 ? MAT.ridgeDark : MAT.dragonScale);
+          wing.position.set(side * (0.26 + w * 0.06), -0.06 - w * 0.06, 0);
+          wing.rotation.z = side * (0.18 - w * 0.14);
+          emblemG.add(wing);
+        }
+      });
+      g.add(emblemG);
+
+      return g;
+    }
+
+    /**
+     * 建立英雄級剪黏立體屋脊龍 (Hero Sculpted Ridge Dragon matching 屋頂_左.jpg & 屋頂_右.jpg)
+     * side = -1: Left Dragon (Tail on -X, Head facing +X toward center)
+     * side = +1: Right Dragon (Tail on +X, Head facing -X toward center)
+     */
+    function buildHeroRidgeDragon(side = -1, scale = 1.0) {
+      const g = new THREE.Group();
+      // Base dragon is sculpted facing +X (matching 屋頂_左.jpg); mirror X for side = +1 (屋頂_右.jpg)
+      g.scale.set(-side * scale, scale, scale);
+
+      // 1. Auspicious Dark Charcoal Cloud & Floral Cushion Base (灰黑祥雲座)
+      const cloudPos = [[-0.55, 0.08], [0.05, 0.10], [0.55, 0.06], [1.02, 0.04]];
+      cloudPos.forEach(([cx, cy], idx) => {
+        const cloud = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.22 - idx * 0.015, 0),
+          idx % 2 === 0 ? MAT.ridgeDark : MAT.paitouMid
+        );
+        cloud.scale.set(1.5, 0.65, 0.85);
+        cloud.position.set(cx, cy, 0);
+        g.add(cloud);
+      });
+      // Tiny yellow/white ceramic blossoms along the cloud base
+      [-0.25, 0.42, 0.88].forEach((fx, i) => {
+        const fl = build3DPeonyCluster(i % 2 === 0 ? MAT.ceramicYellow : MAT.ceramicWhite, 0.45);
+        fl.position.set(fx, 0.14, 0.16);
+        g.add(fl);
+      });
+
+      // 2. Iconic S-Curve Arched Dragon Body (蒼勁S型拱身與捲曲厚尾)
+      const spinePts = [
+        new THREE.Vector3(-1.42, 0.72, 0.00), // Curled tail tip pointing up/in
+        new THREE.Vector3(-1.54, 0.56, 0.02), // Tail curl loop
+        new THREE.Vector3(-1.32, 0.34, 0.00), // Lower tail dip
+        new THREE.Vector3(-0.98, 0.32, 0.02), // Hind flank dip
+        new THREE.Vector3(-0.56, 0.68, 0.04), // High central arch peak
+        new THREE.Vector3(-0.14, 0.64, 0.02), // Upper back arch
+        new THREE.Vector3(0.28, 0.30, 0.00),  // Low sweeping chest
+        new THREE.Vector3(0.68, 0.28, 0.02),  // Chest curve forward
+        new THREE.Vector3(0.92, 0.54, 0.03),  // Proud arched neck
+        new THREE.Vector3(1.12, 0.82, 0.02)   // Neck meeting head
+      ];
+      const spineCurve = new THREE.CatmullRomCurve3(spinePts);
+
+      // Tapered segmented scale body along the curve for organic silhouette
+      const segCount = 34;
+      for (let i = 0; i <= segCount; i++) {
+        const t = i / segCount;
+        const pt = spineCurve.getPoint(t);
+        const tangent = spineCurve.getTangent(t);
+        // Thickness profile: flared tufted tail -> sleek hind -> muscular arch -> sturdy chest -> tapering neck
+        let r = 0.16;
+        if (t < 0.15) r = 0.11 + t * 0.45;
+        else if (t < 0.45) r = 0.15 + Math.sin((t - 0.15) * Math.PI) * 0.05;
+        else if (t < 0.82) r = 0.19 - (t - 0.45) * 0.06;
+        else r = 0.16 - (t - 0.82) * 0.25;
+
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), MAT.dragonScale);
+        seg.scale.set(1.25, 1.0, 0.88);
+        seg.position.copy(pt);
+        seg.lookAt(pt.clone().add(tangent));
+        seg.castShadow = true;
+        g.add(seg);
+
+        // Pink/rose ceramic dorsal ridge spines along the back (淡紅剪黏背鰭)
+        if (i >= 4 && i <= segCount - 4 && i % 2 === 0) {
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.14, 4), MAT.dragonDorsal);
+          sp.position.set(pt.x, pt.y + r * 0.95, pt.z);
+          sp.rotation.z = -Math.atan2(tangent.y, tangent.x) * 0.25 + 0.2;
+          g.add(sp);
+        }
+      }
+
+      // Flared Tufted Tail Fan (捲曲扇形龍尾)
+      for (let k = 0; k < 5; k++) {
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 5), MAT.dragonScale);
+        tuft.position.set(-1.38 + k * 0.04, 0.78 + (k === 2 ? 0.06 : 0), (k - 2) * 0.02);
+        tuft.rotation.z = 0.45 - k * 0.25;
+        g.add(tuft);
+      }
+
+      // 3. Roaring Sculpted Dragon Head (張口龍頭、雙角、飛揚鬣毛與長鐵絲龍鬚)
+      const headG = new THREE.Group();
+      headG.position.set(1.16, 0.86, 0.02);
+      headG.rotation.z = 0.06;
+
+      // Cranium & Upper Snout
+      const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), MAT.dragonScale);
+      cranium.scale.set(1.25, 0.95, 0.95);
+      headG.add(cranium);
+
+      const upperSnout = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.15), MAT.dragonScale);
+      upperSnout.position.set(0.22, 0.045, 0);
+      headG.add(upperSnout);
+
+      // Bulbous dragon snout tip (weathered gray ceramic, matching real temple sculpture)
+      const snoutTip = new THREE.Mesh(new THREE.SphereGeometry(0.082, 8, 8), MAT.dragonScale);
+      snoutTip.scale.set(0.95, 0.88, 1.05);
+      snoutTip.position.set(0.41, 0.06, 0);
+      headG.add(snoutTip);
+
+      // Open roaring lower jaw & muted crimson inner mouth
+      const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.13), MAT.dragonBelly);
+      lowerJaw.position.set(0.20, -0.09, 0);
+      lowerJaw.rotation.z = -0.32;
+      headG.add(lowerJaw);
+
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.065, 0.095), MAT.ceramicRed);
+      mouth.position.set(0.22, -0.02, 0);
+      headG.add(mouth);
+
+      // Curved chin beard (龍髯) sweeping gracefully downward
+      const beardCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.28, -0.14, 0),
+        new THREE.Vector3(0.16, -0.26, 0.02),
+        new THREE.Vector3(0.02, -0.36, 0.00)
+      ]);
+      const beard = new THREE.Mesh(new THREE.TubeGeometry(beardCurve, 10, 0.032, 5, false), MAT.dragonBelly);
+      headG.add(beard);
+
+      // Traditional sculpted gray stone/ceramic eyes & brow ridges (無白色眼珠與瞳孔，莊嚴純灰雕塑感)
+      [-0.082, 0.082].forEach(ez => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), MAT.dragonEye);
+        eye.scale.set(1.15, 0.85, 0.78);
+        eye.position.set(0.08, 0.082, ez);
+        headG.add(eye);
+
+        // Sculpted overhanging dragon brow ridge (立體龍眉骨)
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.028, 0.042), MAT.dragonBrow);
+        brow.position.set(0.075, 0.118, ez * 1.05);
+        brow.rotation.z = -0.18;
+        headG.add(brow);
+
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.30, 5), MAT.dragonHorn);
+        horn.position.set(-0.08, 0.22, ez * 0.9);
+        horn.rotation.z = 0.72;
+        headG.add(horn);
+      });
+
+      // Dramatic Sweeping Mane Spikes radiating behind head & neck (飛揚鬣毛 - iconic in 屋頂_左/右.jpg)
+      for (let m = 0; m < 8; m++) {
+        const maneCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.08 - m * 0.02, 0.12 - m * 0.055, (m % 2 === 0 ? 0.04 : -0.04)),
+          new THREE.Vector3(-0.32 - m * 0.025, 0.16 - m * 0.06, (m % 2 === 0 ? 0.06 : -0.06)),
+          new THREE.Vector3(-0.56 - m * 0.015, 0.12 - m * 0.055, 0)
+        ]);
+        const mane = new THREE.Mesh(new THREE.TubeGeometry(maneCurve, 8, 0.024 - m * 0.001, 5, false), MAT.dragonScale);
+        headG.add(mane);
+      }
+
+      // Long Delicate Curving Wire Whiskers extending far ahead into the sky (長鐵絲龍鬚)
+      [-0.06, 0.06].forEach((wz, idx) => {
+        const wCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.40, 0.06, wz),
+          new THREE.Vector3(0.68, 0.18 + idx * 0.12, wz * 1.6),
+          new THREE.Vector3(0.95, 0.36 + idx * 0.16, wz * 1.2),
+          new THREE.Vector3(1.18, 0.56 + idx * 0.18, wz * 0.8)
+        ]);
+        const whisker = new THREE.Mesh(new THREE.TubeGeometry(wCurve, 14, 0.011, 4, false), MAT.wireMetal);
+        headG.add(whisker);
+      });
+
+      g.add(headG);
+
+      // 4. Sculpted Limbs & Splayed 4-Clawed Talons
+      function buildClawFoot(pos, rotZ) {
+        const cg = new THREE.Group();
+        cg.position.copy(pos);
+        cg.rotation.z = rotZ;
+        const palm = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), MAT.dragonScale);
+        cg.add(palm);
+        [-0.65, -0.22, 0.22, 0.65].forEach(ang => {
+          const talon = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.16, 4), MAT.dragonHorn);
+          talon.position.set(Math.cos(ang) * 0.09, Math.sin(ang) * 0.09, 0);
+          talon.rotation.z = ang - Math.PI / 2;
+          cg.add(talon);
+        });
+        return cg;
+      }
+
+      // Front Leg reaching boldly forward toward center (前爪探伸)
+      const frontLegCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.70, 0.26, 0.08),
+        new THREE.Vector3(0.98, 0.18, 0.12),
+        new THREE.Vector3(1.24, 0.26, 0.10)
+      ]);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(frontLegCurve, 10, 0.055, 6, false), MAT.dragonScale));
+      g.add(buildClawFoot(new THREE.Vector3(1.28, 0.28, 0.10), 0.15));
+
+      // Iconic High-Kicked Rear Leg thrusting skyward (後腿高舉踢空 - hallmark of 屋頂_左/右.jpg)
+      const highLegCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.32, 0.62, 0.08),
+        new THREE.Vector3(-0.62, 0.88, 0.10),
+        new THREE.Vector3(-0.84, 1.12, 0.08)
+      ]);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(highLegCurve, 10, 0.058, 6, false), MAT.dragonScale));
+      g.add(buildClawFoot(new THREE.Vector3(-0.88, 1.16, 0.08), 2.35));
+
+      // Supporting Rear Leg planted down onto the ridge arch
+      const supportLegCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.46, 0.56, -0.06),
+        new THREE.Vector3(-0.54, 0.32, -0.06),
+        new THREE.Vector3(-0.64, 0.12, -0.04)
+      ]);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(supportLegCurve, 8, 0.052, 6, false), MAT.dragonScale));
+
+      return g;
+    }
+
+    /**
+     * 建立英雄級三層正脊剪黏雕塑群（完整對照 屋頂_左.jpg、屋頂_中.jpg、屋頂_右.jpg 與 屋頂_裝飾和屋頂連接細節.jpg）
+     * 層次由下而上：
+     *   1. 緊貼弧形瓦面之紅陶瓦當與深綠滴水列 + 寶藍剪黏脊堵（中央雙鳳朝立體牡丹、兩側彩花）
+     *   2. 真正透空見天的鏤空西施脊窗 + 麒麟、瑞鹿、吉象、青鱗與條紋瑞獸
+     *   3. 正中火焰火珠 + 左右 S 型高舉後爪剪黏騰龍 + 雙層高揚深灰彩瓷燕尾與排頭花籃
+     */
+    function buildOrnateRoofRidge(width, baseY, scale = 1.0, ridgeArcLift = null, arcExp = 2.25) {
+      const g = new THREE.Group();
+      const halfW = width * 0.5;
+      const arcLift = ridgeArcLift !== null ? ridgeArcLift : (1.18 * scale);
+
+      // 與 buildCurvedRoof 完全一致的上翹弧線公式，確保正脊雕塑與瓦面 100% 密合無縫隙
+      function ridgeLift(x) {
+        const nx = Math.abs(x) / halfW;
+        return Math.pow(nx, arcExp) * arcLift;
+      }
+
+      // Helper to build a curved beam following the ridge profile
+      function buildCurvedRidgeBar(spanW, yOffset, radius, mat, zOffset = 0, extraTailLift = 0) {
+        const pts = [];
+        const segs = 28;
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const rx = (t - 0.5) * spanW;
+          const nx = Math.abs(rx) / halfW;
+          const lift = ridgeLift(rx) + (nx > 0.85 ? Math.pow(nx - 0.85, 1.8) * extraTailLift : 0);
+          pts.push(new THREE.Vector3(rx, baseY + yOffset + lift, zOffset));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 6, false), mat);
+        mesh.castShadow = true;
+        return mesh;
+      }
+
+      // =====================================================================
+      // TIER 1 (下層): 緊貼弧狀瓦頂之寶藍剪黏脊堵、雙鳳朝立體牡丹、紅陶瓦當與深綠滴水
+      // =====================================================================
+      const bandSegs = 28;
+      const bandH = 0.94 * scale;
+      const bandDepth = 0.44 * scale;
+      const bandSpan = width * 0.97;
+
+      // Curved cobalt-blue mosaic ridge panel — 底緣向下深入瓦坡，徹底消除與屋頂之間的空隙
+      const panelGeo = new THREE.BoxGeometry(bandSpan, bandH, bandDepth, bandSegs, 1, 1);
+      const pPos = panelGeo.attributes.position;
+      for (let i = 0; i < pPos.count; i++) {
+        const vx = pPos.getX(i);
+        pPos.setY(i, pPos.getY(i) + ridgeLift(vx));
+      }
+      panelGeo.computeVertexNormals();
+      const bluePanel = new THREE.Mesh(panelGeo, MAT.blueJiannian);
+      bluePanel.position.set(0, baseY + 0.36 * scale, 0);
+      bluePanel.castShadow = true;
+      bluePanel.receiveShadow = true;
+      g.add(bluePanel);
+
+      // Front & Back 3D Terracotta Wadang & Scalloped Green Dishui rows (緊壓於瓦坡與藍堵交界處)
+      g.add(buildEaveWadangRow(width * 0.96, baseY - 0.04 * scale, 0.28 * scale, 0.76 * scale, arcLift, halfW, arcExp));
+      const backWadang = buildEaveWadangRow(width * 0.96, baseY - 0.04 * scale, 0.28 * scale, 0.76 * scale, arcLift, halfW, arcExp);
+      backWadang.rotation.y = Math.PI;
+      g.add(backWadang);
+
+      // Central Pair of 3D Outstretched Phoenixes facing center (雙鳳朝牡丹)
+      [-1, 1].forEach(side => {
+        const phx = build3DPhoenix(side, 0.92 * scale);
+        phx.position.set(side * 1.12 * scale, baseY + 0.44 * scale + ridgeLift(side * 1.12 * scale), 0.26 * scale);
+        g.add(phx);
+      });
+
+      // Multi-layered 3D Ceramic Peony Blossoms across the cobalt panel (紅、橘、黃、白立體牡丹)
+      const peonySpecs = [
+        { x: 0.0,   dy: 0.38, mat: MAT.ceramicWhite,  s: 0.95 },
+        { x: -0.45, dy: 0.52, mat: MAT.ceramicRed,    s: 0.92 },
+        { x: 0.45,  dy: 0.48, mat: MAT.ceramicOrange, s: 0.88 },
+        { x: -0.82, dy: 0.26, mat: MAT.ceramicYellow, s: 0.82 },
+        { x: 0.82,  dy: 0.28, mat: MAT.ceramicRed,    s: 0.82 },
+        { x: -2.15, dy: 0.42, mat: MAT.ceramicOrange, s: 0.86 },
+        { x: 2.15,  dy: 0.42, mat: MAT.ceramicPink,   s: 0.86 },
+        { x: -3.25, dy: 0.38, mat: MAT.ceramicYellow, s: 0.82 },
+        { x: 3.25,  dy: 0.38, mat: MAT.ceramicOrange, s: 0.82 },
+        { x: -4.15, dy: 0.45, mat: MAT.ceramicRed,    s: 0.78 },
+        { x: 4.15,  dy: 0.45, mat: MAT.ceramicYellow, s: 0.78 }
+      ];
+      peonySpecs.forEach(p => {
+        const px = p.x * scale;
+        if (Math.abs(px) < halfW * 0.92) {
+          const cluster = build3DPeonyCluster(p.mat, p.s * scale);
+          cluster.position.set(px, baseY + p.dy * scale + ridgeLift(px), 0.27 * scale);
+          g.add(cluster);
+        }
+      });
+
+      // =====================================================================
+      // TIER 2 (中層): 鏤空西施脊方窗與麒麟、瑞鹿、吉象、彩瓷走獸
+      // =====================================================================
+      const sillY = 0.86 * scale;
+      const topBarY = 1.48 * scale;
+
+      // Lower green-glazed sill molding & dark charcoal-gray upper ridge rail (兩龍攀附之深灰偏黑脊柱橫樑)
+      g.add(buildCurvedRidgeBar(width * 0.98, sillY, 0.135 * scale, MAT.ceramicGreen, 0, 0.25 * scale));
+      g.add(buildCurvedRidgeBar(width * 1.00, topBarY, 0.13 * scale, MAT.ridgeDark, 0, 0.40 * scale));
+
+      // Miniature decorative rooflet beads along the lower sill (西施脊小筒瓦緣)
+      const beadCount = Math.floor(width / (0.34 * scale));
+      for (let i = 0; i <= beadCount; i++) {
+        const bx = ((i / beadCount) - 0.5) * width * 0.94;
+        const bead = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * scale, 0.065 * scale, 0.12 * scale, 7), MAT.terracottaTile);
+        bead.rotation.x = Math.PI / 2;
+        bead.position.set(bx, baseY + sillY - 0.02 * scale + ridgeLift(bx), 0.20 * scale);
+        g.add(bead);
+      }
+
+      // Vertical mullions in deep charcoal-gray creating authentic sky-through rectangular windows (深灰偏黑鏤空方窗柱)
+      const windowCols = width < 8.5 ? 7 : 9;
+      const winSpan = width * 0.88;
+      for (let i = 0; i <= windowCols; i++) {
+        const mx = ((i / windowCols) - 0.5) * winSpan;
+        const mLift = ridgeLift(mx);
+        const mullion = new THREE.Mesh(
+          new THREE.BoxGeometry(0.20 * scale, (topBarY - sillY) + 0.08 * scale, 0.26 * scale),
+          MAT.ridgeDark
+        );
+        mullion.position.set(mx, baseY + (sillY + topBarY) * 0.5 + mLift, 0);
+        mullion.castShadow = true;
+        g.add(mullion);
+
+        // Small ceramic floral ornaments atop mullions
+        if (i > 0 && i < windowCols && i % 2 === 1) {
+          const fl = build3DPeonyCluster(i % 4 === 1 ? MAT.ceramicOrange : MAT.ceramicPink, 0.42 * scale);
+          fl.position.set(mx, baseY + topBarY + 0.10 * scale + mLift, 0.14 * scale);
+          g.add(fl);
+        }
+      }
+
+      // Mythical Beasts perched along the Xishi window tier (左右瑞鹿/吉象/彩瓷瑞獸)
+      const beastSpecs = [
+        { x: -1.45, type: 'deer',        s: 0.88, flip: 1 },
+        { x: 1.45,  type: 'tiger',       s: 0.88, flip: -1 },
+        { x: -2.60, type: 'green_beast', s: 0.88, flip: 1 },
+        { x: 2.60,  type: 'green_beast', s: 0.88, flip: -1 },
+        { x: -3.55, type: 'elephant',    s: 0.90, flip: 1 },
+        { x: 3.55,  type: 'elephant',    s: 0.90, flip: -1 },
+        { x: -4.40, type: 'tiger',       s: 0.82, flip: 1 },
+        { x: 4.40,  type: 'deer',        s: 0.82, flip: -1 }
+      ];
+      beastSpecs.forEach(b => {
+        const bx = b.x * scale;
+        if (Math.abs(bx) < halfW * 0.90) {
+          const beast = buildMythicalRidgeBeast(b.type, b.s * scale);
+          beast.scale.x *= b.flip;
+          beast.position.set(bx, baseY + sillY + 0.08 * scale + ridgeLift(bx), 0.12 * scale);
+          g.add(beast);
+        }
+      });
+
+      // =====================================================================
+      // TIER 3 (上層): 中央火焰火珠雕塑、左右剪黏騰龍、高揚深灰彩瓷燕尾與排頭花籃
+      // =====================================================================
+
+      // 1. Central Flaming Pearl Sculpture matching image_20323d.jpg (正中火焰火珠)
+      const flamingPearl = buildFlamingPearlSculpture(1.06 * scale);
+      flamingPearl.position.set(0, baseY + topBarY + 0.02 * scale, 0);
+      g.add(flamingPearl);
+
+      // 2. Left & Right Hero Jiannian Ridge Dragons clinging to the dark curved ridge facing the Flaming Pearl (左、右騰龍)
+      const dragonDistRatio = width < 8.5 ? 0.285 : 0.275;
+      const dragonScaleMult = width < 8.5 ? 0.90 : 1.02;
+      [-1, 1].forEach(side => {
+        const dx = side * (width * dragonDistRatio);
+        const dragon = buildHeroRidgeDragon(side, dragonScaleMult * scale);
+        dragon.position.set(dx, baseY + topBarY + 0.08 * scale + ridgeLift(dx), 0);
+        dragon.rotation.z = side * 0.20;
+        g.add(dragon);
+      });
+
+      // 3. Sweeping Dual-Layered Dark Charcoal Swallowtail Finials & Corner Paitou Baskets (深灰偏黑燕尾與彩瓷嵌飾)
+      [-1, 1].forEach(side => {
+        const tailStartX = side * (halfW * 0.88);
+        const tailStartY = baseY + topBarY + ridgeLift(tailStartX);
+
+        // Main sweeping swallowtail horn curving dramatically skyward
+        const tailCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(tailStartX, tailStartY, 0),
+          new THREE.Vector3(side * (halfW * 1.00), tailStartY + 0.52 * scale, 0),
+          new THREE.Vector3(side * (halfW * 1.10), tailStartY + 1.32 * scale, 0),
+          new THREE.Vector3(side * (halfW * 1.18), tailStartY + 2.22 * scale, 0)
+        ]);
+        const tailSegs = 12;
+        for (let i = 0; i < tailSegs; i++) {
+          const t0 = i / tailSegs;
+          const t1 = (i + 1) / tailSegs;
+          const p0 = tailCurve.getPoint(t0);
+          const p1 = tailCurve.getPoint(t1);
+          const mid = p0.clone().add(p1).multiplyScalar(0.5);
+          const len = p0.distanceTo(p1) * 1.12;
+          const r = (0.14 - t0 * 0.095) * scale;
+          const segMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(r * 0.85, r, len, 7),
+            i % 4 === 2 ? MAT.paitouMid : MAT.ridgeDark
+          );
+          segMesh.position.copy(mid);
+          segMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+          segMesh.castShadow = true;
+          g.add(segMesh);
+        }
+
+        // Secondary lower swallowtail curl spur merging neatly from the sill rail
+        const subTailCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * (halfW * 0.90), baseY + sillY + ridgeLift(halfW * 0.90), 0),
+          new THREE.Vector3(side * (halfW * 1.02), baseY + sillY + ridgeLift(halfW * 0.98) + 0.38 * scale, 0),
+          new THREE.Vector3(side * (halfW * 1.10), baseY + sillY + ridgeLift(halfW * 1.00) + 0.86 * scale, 0)
+        ]);
+        const subTail = new THREE.Mesh(new THREE.TubeGeometry(subTailCurve, 12, 0.075 * scale, 6, false), MAT.ridgeDark);
+        g.add(subTail);
+
+        // Decorative Corner Paitou Floral Basket & Perched Bird (脊端排頭花籃與彩鳥)
+        const basketG = new THREE.Group();
+        basketG.position.set(side * (halfW * 0.96), baseY + 0.62 * scale + ridgeLift(halfW * 0.96), 0.24 * scale);
+
+        const basketBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.11 * scale, 0.24 * scale, 8), MAT.ceramicYellow);
+        basketG.add(basketBody);
+
+        const basketHandle = new THREE.Mesh(new THREE.TorusGeometry(0.22 * scale, 0.025 * scale, 5, 12, Math.PI), MAT.ridge);
+        basketHandle.position.y = 0.12 * scale;
+        basketG.add(basketHandle);
+
+        const basketFlower = build3DPeonyCluster(MAT.ceramicRed, 0.72 * scale);
+        basketFlower.position.set(0, 0.16 * scale, 0.06 * scale);
+        basketG.add(basketFlower);
+
+        const topBird = new THREE.Mesh(new THREE.ConeGeometry(0.065 * scale, 0.24 * scale, 5), MAT.dragonScale);
+        topBird.position.set(0, 0.36 * scale, 0.02 * scale);
+        topBird.rotation.z = -side * 0.55;
+        basketG.add(topBird);
+
+        g.add(basketG);
+      });
+
+      return g;
+    }
+
+    /**
+     * 建立精細三小頂天公爐／金爐與香煙微粒（完全對照 入口_金爐.PNG）
+     * 優先特徵：
+     *   1. 頂部「三個小頂」弧形翹簷亭蓋（中央主頂＋左右兩個較低翹角小頂＋葫蘆寶頂與對稱雙捲草飾）
+     *   2. 中段「四根落柱」與鏤空簷楣框架（正面四柱清晰可見）
+     *   3. 爐身兩旁「兩個 S 型攀附小龍」金黃青綠雙龍爐耳
+     *   4. 爐腹金雕捲紋與底下「三個獸面獅足柱角」穩立於雙層圓形底座
+     */
+    function buildIncenseBurner(x, y, z, scale = 1.0) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.scale.setScalar(scale);
+
+      // -----------------------------------------------------------------------
+      // 1. 雙層圓形石銅底座 (Tiered Circular Pedestal Base)
+      // -----------------------------------------------------------------------
+      const baseLower = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.14, 20), MAT.burnerBody);
+      baseLower.position.y = 0.07;
+      baseLower.receiveShadow = true;
+      g.add(baseLower);
+
+      const baseUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.65, 0.12, 20), MAT.burnerPost);
+      baseUpper.position.y = 0.20;
+      g.add(baseUpper);
+
+      const baseRim = new THREE.Mesh(new THREE.TorusGeometry(0.57, 0.025, 6, 20), MAT.burnerGold);
+      baseRim.rotation.x = Math.PI / 2;
+      baseRim.position.y = 0.25;
+      g.add(baseRim);
+
+      // -----------------------------------------------------------------------
+      // 2. 底下三個柱角（三足鼎立：正前中一足 + 左右後方各一足，正面清楚呈現三足）
+      // -----------------------------------------------------------------------
+      const legAngles = [Math.PI / 2, Math.PI / 2 + (Math.PI * 2) / 3, Math.PI / 2 + (Math.PI * 4) / 3];
+      legAngles.forEach(ang => {
+        const legG = new THREE.Group();
+        legG.rotation.y = -ang + Math.PI / 2; // Align local +Z radially outward
+
+        // Curved cabriole golden-ochre tripod leg (S型彎曲金黃獅腿)
+        const legCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.28, 0.42), // Claw paw resting on pedestal
+          new THREE.Vector3(0, 0.44, 0.34), // Slender ankle curving inward
+          new THREE.Vector3(0, 0.68, 0.44), // Muscular knee bulging outward
+          new THREE.Vector3(0, 0.86, 0.36)  // Joining underside of cauldron belly
+        ]);
+        const legTube = new THREE.Mesh(new THREE.TubeGeometry(legCurve, 12, 0.095, 8, false), MAT.burnerGold);
+        legTube.castShadow = true;
+        legG.add(legTube);
+
+        // Carved Lion Paw Foot (獸爪足底)
+        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.115, 8, 8), MAT.burnerGold);
+        paw.scale.set(1.05, 0.68, 1.25);
+        paw.position.set(0, 0.28, 0.44);
+        legG.add(paw);
+
+        // Sculpted Beast Mask Knee Ornament (膝部獸面銅紅青綠浮雕飾)
+        const kneeMask = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), MAT.burnerRoof);
+        kneeMask.scale.set(1.05, 0.95, 0.85);
+        kneeMask.position.set(0, 0.72, 0.45);
+        legG.add(kneeMask);
+
+        const kneeJade = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.028, 6, 12), MAT.burnerJade);
+        kneeJade.position.set(0, 0.78, 0.42);
+        kneeJade.rotation.x = Math.PI / 2.6;
+        legG.add(kneeJade);
+
+        g.add(legG);
+      });
+
+      // -----------------------------------------------------------------------
+      // 3. 圓腹青銅爐身與金雕捲紋浮雕 (Cauldron Belly & Golden Relief Medallions)
+      // -----------------------------------------------------------------------
+      const bellyPts = [
+        new THREE.Vector2(0.28, 0.76),
+        new THREE.Vector2(0.56, 0.88),
+        new THREE.Vector2(0.68, 1.08),
+        new THREE.Vector2(0.64, 1.28),
+        new THREE.Vector2(0.49, 1.40),
+        new THREE.Vector2(0.56, 1.49),
+        new THREE.Vector2(0.52, 1.54)
+      ];
+      const cauldron = new THREE.Mesh(new THREE.LatheGeometry(bellyPts, 24), MAT.burnerBody);
+      cauldron.castShadow = true;
+      g.add(cauldron);
+
+      // Decorative golden scroll relief medallions around cauldron belly (爐腹雙龍／如意金雕浮飾)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        const medG = new THREE.Group();
+        medG.position.set(Math.cos(a) * 0.66, 1.12, Math.sin(a) * 0.66);
+        medG.lookAt(Math.cos(a) * 3, 1.12, Math.sin(a) * 3);
+
+        const curlL = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.024, 6, 12), MAT.burnerGold);
+        curlL.position.x = -0.08;
+        medG.add(curlL);
+        const curlR = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.024, 6, 12), MAT.burnerGold);
+        curlR.position.x = 0.08;
+        medG.add(curlR);
+        const jewel = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), MAT.burnerRoof);
+        jewel.position.set(0, 0.05, 0.02);
+        medG.add(jewel);
+        g.add(medG);
+      }
+
+      // Upper Rim Molding Ring
+      const upperRim = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.036, 8, 22), MAT.burnerPost);
+      upperRim.rotation.x = Math.PI / 2;
+      upperRim.position.y = 1.50;
+      g.add(upperRim);
+
+      // -----------------------------------------------------------------------
+      // 4. 旁有兩個類似小龍的物體（左右對稱 S 型攀附金黃青綠雙小龍爐耳）
+      // -----------------------------------------------------------------------
+      [-1, 1].forEach(side => {
+        const dG = new THREE.Group();
+
+        // Bold S-curved golden dragon body arching outward from cauldron belly up beside the pillars
+        const dCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.56, 1.02, 0),    // Lower coiled tail gripping belly
+          new THREE.Vector3(side * 0.80, 1.04, 0.02), // Lower outward loop
+          new THREE.Vector3(side * 0.72, 1.24, 0),    // Mid inward pinch
+          new THREE.Vector3(side * 0.92, 1.44, 0.02), // Bold upper outward S-arch
+          new THREE.Vector3(side * 0.78, 1.66, 0),    // Arched neck turning toward furnace
+          new THREE.Vector3(side * 0.62, 1.76, 0.02)  // Upper dragon head facing inward
+        ]);
+        const dBody = new THREE.Mesh(new THREE.TubeGeometry(dCurve, 22, 0.072, 8, false), MAT.burnerGold);
+        dBody.castShadow = true;
+        dG.add(dBody);
+
+        // Coiled Jade-Green Dragon Tail Tip at bottom (尾端青綠捲紋)
+        const tailCurl = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.032, 6, 12), MAT.burnerJade);
+        tailCurl.position.set(side * 0.74, 1.04, 0);
+        dG.add(tailCurl);
+
+        // Sculpted Small Dragon Head with Jade-Green Mane & Crests (小龍頭部與青綠龍鬃)
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), MAT.burnerGold);
+        head.scale.set(1.25, 0.92, 0.88);
+        head.position.set(side * 0.62, 1.78, 0.02);
+        dG.add(head);
+
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.075, 0.085), MAT.burnerGold);
+        snout.position.set(side * 0.53, 1.77, 0.02);
+        dG.add(snout);
+
+        // Celadon-green dorsal mane & horns behind head
+        const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), MAT.burnerJade);
+        mane.scale.set(0.85, 1.45, 0.8);
+        mane.position.set(side * 0.72, 1.84, 0);
+        dG.add(mane);
+
+        // Front Dragon Claws clasping the upper furnace rim (前爪攀附爐口)
+        const claw = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.22, 6), MAT.burnerRoof);
+        claw.rotation.z = side * Math.PI / 2.2;
+        claw.position.set(side * 0.64, 1.50, 0.06);
+        dG.add(claw);
+
+        g.add(dG);
+      });
+
+      // -----------------------------------------------------------------------
+      // 5. 四根落柱（對稱四柱支撐亭頂，正面呈現清晰四根直立柱與鏤空窗楣）
+      // -----------------------------------------------------------------------
+      const postH = 0.82;
+      const postBaseY = 1.50;
+      const postCoords = [
+        [-0.22,  0.30], // 前左落柱
+        [ 0.22,  0.30], // 前右落柱
+        [-0.46, -0.26], // 後左落柱（正面望去於外側清晰呈現，形成四根落柱陣列）
+        [ 0.46, -0.26]  // 後右落柱
+      ];
+      postCoords.forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, postH, 8), MAT.burnerPost);
+        post.position.set(px, postBaseY + postH / 2, pz);
+        post.castShadow = true;
+        g.add(post);
+
+        // Column base collar & capital ring
+        const collarB = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.06, 8), MAT.burnerGold);
+        collarB.position.set(px, postBaseY + 0.03, pz);
+        g.add(collarB);
+
+        const collarT = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.055, 0.07, 8), MAT.burnerGold);
+        collarT.position.set(px, postBaseY + postH - 0.035, pz);
+        g.add(collarT);
+      });
+
+      // Upper openwork lintel beam & side decorative brackets connecting the 4 pillars
+      const topFrameY = postBaseY + postH - 0.05;
+      const frontBeam = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.07, 0.08), MAT.burnerPost);
+      frontBeam.position.set(0, topFrameY, 0.28);
+      g.add(frontBeam);
+      const backBeam = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.07, 0.08), MAT.burnerPost);
+      backBeam.position.set(0, topFrameY, -0.26);
+      g.add(backBeam);
+      const midBeam = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.62), MAT.burnerPost);
+      midBeam.position.set(0, topFrameY - 0.14, 0);
+      g.add(midBeam);
+
+      // -----------------------------------------------------------------------
+      // 6. 三個小頂形象（中央高起弧形主頂 ＋ 左右兩側向外高翹小側頂 ＋ 雙捲草寶頂）
+      // -----------------------------------------------------------------------
+      function buildMiniCurvedCanopy(w, d, h, tipLift) {
+        const rg = new THREE.Group();
+        const segX = 10, segZ = 8;
+        const geo = new THREE.PlaneGeometry(w, d, segX, segZ);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i);
+          const vz = pos.getZ(i);
+          const nx = Math.abs(vx) / (w * 0.5);
+          const nz = Math.abs(vz) / (d * 0.5);
+          const radial = Math.min(1, Math.max(nx, nz));
+          // Concave temple pavilion canopy profile with upturned eaves
+          const domeY = h * Math.pow(1 - radial, 1.35);
+          const cornerCurl = Math.pow(nx * nx + nz * nz, 1.4) * tipLift;
+          pos.setY(i, domeY + cornerCurl);
+        }
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, MAT.burnerRoof);
+        mesh.material = MAT.burnerRoof.clone();
+        mesh.material.side = THREE.DoubleSide;
+        mesh.castShadow = true;
+        rg.add(mesh);
+
+        // Dark-bronze underside eave trim
+        const rimGeo = new THREE.BoxGeometry(w * 0.92, 0.05, d * 0.92);
+        const rim = new THREE.Mesh(rimGeo, MAT.burnerPost);
+        rim.position.y = -0.02;
+        rg.add(rim);
+
+        // Curled ridge ribs at the 4 corners
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const ribCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, h + 0.02, 0),
+            new THREE.Vector3(sx * w * 0.30, h * 0.38, sz * d * 0.30),
+            new THREE.Vector3(sx * w * 0.52, tipLift * 1.15, sz * d * 0.52)
+          ]);
+          const rib = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 8, 0.026, 5, false), MAT.burnerPost);
+          rg.add(rib);
+        });
+        return rg;
+      }
+
+      const canopyBaseY = postBaseY + postH;
+
+      // (a) 中間主小頂 (Central Taller Curved Pavilion Roof)
+      const centerRoof = buildMiniCurvedCanopy(1.06, 0.96, 0.38, 0.16);
+      centerRoof.position.set(0, canopyBaseY + 0.08, 0);
+      g.add(centerRoof);
+
+      // (b) 左、右兩側翹角小頂 (Left & Right Flanking Smaller Upturned Canopy Roofs — 明確呈現三個小頂)
+      [-1, 1].forEach(side => {
+        const sideRoof = buildMiniCurvedCanopy(0.58, 0.66, 0.24, 0.15);
+        sideRoof.position.set(side * 0.64, canopyBaseY - 0.02, 0);
+        sideRoof.rotation.z = side * 0.22; // Flared gracefully upward/outward like 入口_金爐.PNG
+        g.add(sideRoof);
+
+        // Golden decorative upturn ornament at outer tip of each side roof
+        const tipKnob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), MAT.burnerGold);
+        tipKnob.position.set(side * 0.94, canopyBaseY + 0.18, 0);
+        g.add(tipKnob);
+      });
+
+      // (c) 中頂金色葫蘆寶頂與對稱雙捲角飾 (Golden Gourd Finial + Twin Curled Top Scrolls matching 入口_金爐.PNG)
+      const finialBaseY = canopyBaseY + 0.46;
+      const gourdLow = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), MAT.burnerGold);
+      gourdLow.position.y = finialBaseY + 0.04;
+      g.add(gourdLow);
+      const gourdTop = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), MAT.burnerGold);
+      gourdTop.position.y = finialBaseY + 0.16;
+      g.add(gourdTop);
+
+      // Iconic twin symmetrical curling horn scrolls atop the central finial
+      [-1, 1].forEach(side => {
+        const scrollCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, finialBaseY + 0.16, 0),
+          new THREE.Vector3(side * 0.12, finialBaseY + 0.34, 0),
+          new THREE.Vector3(side * 0.28, finialBaseY + 0.36, 0),
+          new THREE.Vector3(side * 0.32, finialBaseY + 0.24, 0)
+        ]);
+        const scrollMesh = new THREE.Mesh(new THREE.TubeGeometry(scrollCurve, 12, 0.022, 6, false), MAT.burnerPost);
+        g.add(scrollMesh);
+      });
+
+      // Animated rising incense smoke particles
+      const smokeMat = new THREE.MeshBasicMaterial({ color: 0xe6e0d6, transparent: true, opacity: 0.32, depthWrite: false });
+      for (let i = 0; i < 6; i++) {
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.12 + Math.random() * 0.08, 6, 6), smokeMat.clone());
+        p.position.set(x + (Math.random() - 0.5) * 0.25, y + (1.6 + i * 0.45) * scale, z + (Math.random() - 0.5) * 0.25);
+        scene.add(p);
+        smokeParticles.push({
+          mesh: p,
+          originX: x,
+          originY: y + 1.65 * scale,
+          originZ: z,
+          phase: i * 0.9,
+          speed: 0.45 + Math.random() * 0.25,
+          maxH: 2.8 * scale
+        });
+      }
+
+      return g;
+    }
+
+    /**
+     * 建立廟宇紅燈籠 (Traditional Temple Lantern)
+     */
+    function buildLantern(x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.4, 5), MAT.gold);
+      cord.position.y = 0.2;
+      g.add(cord);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), MAT.lanternGlow);
+      body.scale.set(1, 1.25, 1);
+      body.position.y = -0.15;
+      g.add(body);
+
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 8), MAT.gold);
+      capTop.position.y = 0.14;
+      g.add(capTop);
+
+      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.06, 0.28, 6), MAT.stanchionRed);
+      tassel.position.y = -0.55;
+      g.add(tassel);
+
+      return g;
+    }
+
+    /**
+     * 建立二樓鐘樓與鼓樓 (Bell Tower & Drum Tower)
+     */
+    function buildBellDrumTower(x, z, isBell = true) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+
+      // Ground floor hall (太陽神殿 / 太陰神殿)
+      const hallBase = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.65, 9.6), MAT.darkStone);
+      hallBase.position.y = 0.325;
+      hallBase.receiveShadow = true;
+      g.add(hallBase);
+
+      const hallWalls = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.8, 8.8), MAT.darkStone);
+      hallWalls.position.y = 2.55;
+      hallWalls.castShadow = true;
+      g.add(hallWalls);
+
+      // Doorway facing central courtyard
+      const faceSign = x > 0 ? -1 : 1;
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.7, 2.0), MAT.darkWood);
+      door.position.set(faceSign * 2.32, 2.0, 0);
+      g.add(door);
+
+      // Corridor dragon pillars facing courtyard
+      [-2.8, 2.8].forEach(pz => {
+        const p = buildDragonPillar(3.8, 0.24, false, 'dragon');
+        p.position.set(faceSign * 2.55, 0.65, pz);
+        g.add(p);
+      });
+
+      // 2nd Floor Terrace & White Stone Balustrades
+      const terrace = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 9.8), MAT.lightStone);
+      terrace.position.y = 4.6;
+      g.add(terrace);
+
+      // White railings on terrace
+      const railLen = 9.4;
+      const railFront = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.85, railLen), MAT.lightStone);
+      railFront.position.set(faceSign * 2.65, 5.2, 0);
+      g.add(railFront);
+      [-4.7, 4.7].forEach(rz => {
+        const railSide = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.85, 0.18), MAT.lightStone);
+        railSide.position.set(0, 5.2, rz);
+        g.add(railSide);
+      });
+
+      // 2nd Floor Pavilion Pillars (鐘鼓樓亭柱)
+      [[-1.8, -2.0], [1.8, -2.0], [-1.8, 2.0], [1.8, 2.0]].forEach(([px, pz]) => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 3.0, 10), MAT.redWood);
+        p.position.set(px, 6.3, pz);
+        p.castShadow = true;
+        g.add(p);
+      });
+
+      // Bell or Drum inside 2nd floor pavilion
+      if (isBell) {
+        const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 1.1, 14), MAT.bronze);
+        bell.position.set(0, 6.5, 0);
+        g.add(bell);
+      } else {
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.85, 16), MAT.redWood);
+        drum.rotation.z = Math.PI / 2;
+        drum.position.set(0, 6.3, 0);
+        g.add(drum);
+      }
+
+      // Double-eave Tower Roofs (added to roofGroup)
+      const lowerRoof = buildCurvedRoof(6.4, 6.6, 1.5, { swallowtail: true, ornateRidge: false, noMainRidgeBar: true, rotateY: Math.PI / 2 });
+      lowerRoof.position.set(x, 7.65, z);
+      roofGroup.add(lowerRoof);
+
+      const upperRoof = buildCurvedRoof(4.6, 4.8, 1.4, { swallowtail: true, ornateRidge: true, rotateY: Math.PI / 2 });
+      upperRoof.position.set(x, 9.25, z);
+      roofGroup.add(upperRoof);
+
+      return g;
+    }
+
+    // =========================================================================
+    // 3. BUILD COMPLETE SANXIA ZUSHI TEMPLE
+    // =========================================================================
+
+    function buildTemple() {
+      const temple = new THREE.Group();
+
+      // -----------------------------------------------------------------------
+      // A. 廟埕廣場與緊湊建築基地台座 (Compact Architectural Site Plinth & Front Plaza)
+      // -----------------------------------------------------------------------
+      const siteW = 33.2;
+      const siteD = 43.0;
+      const siteCenterZ = 2.3; // 涵蓋後殿(-19.2)至前廟埕(+23.8)，讓廟宇佔比達約七成
+
+      // 上層花崗岩鋪面基地板 (頂面為石磚貼圖、四側為深灰石材收邊)
+      const plazaMats = [
+        MAT.darkStone,
+        MAT.darkStone,
+        MAT.plaza,
+        MAT.darkStone,
+        MAT.darkStone,
+        MAT.darkStone
+      ];
+      const plazaSlab = new THREE.Mesh(new THREE.BoxGeometry(siteW, 0.48, siteD), plazaMats);
+      plazaSlab.position.set(0, -0.24, siteCenterZ);
+      plazaSlab.receiveShadow = true;
+      temple.add(plazaSlab);
+
+      // 下層階梯式深色建築模型台座 (展現厚實穩重的建築比例)
+      const plinthBase = new THREE.Mesh(new THREE.BoxGeometry(siteW + 1.2, 1.05, siteD + 1.2), MAT.stoneCore);
+      plinthBase.position.set(0, -1.005, siteCenterZ);
+      temple.add(plinthBase);
+
+      // 東西北三側石造界址緣石 (緊貼廟宇側巷，避免過大空地感)
+      [-siteW / 2 + 0.18, siteW / 2 - 0.18].forEach(cx => {
+        const sideCurb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, siteD - 0.4), MAT.lightStone);
+        sideCurb.position.set(cx, 0.09, siteCenterZ);
+        sideCurb.receiveShadow = true;
+        temple.add(sideCurb);
+      });
+      const rearCurb = new THREE.Mesh(new THREE.BoxGeometry(siteW, 0.18, 0.32), MAT.lightStone);
+      rearCurb.position.set(0, 0.09, siteCenterZ - siteD / 2 + 0.18);
+      rearCurb.receiveShadow = true;
+      temple.add(rearCurb);
+
+      // 南側廟埕前緣石柱車阻與入口步階收邊 (保留中央寬闊參拜動線)
+      const frontEdgeZ = siteCenterZ + siteD / 2 - 0.45;
+      [-14.8, -12.4, -10.0, -7.6, -5.2, 5.2, 7.6, 10.0, 12.4, 14.8].forEach(bx => {
+        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.56, 8), MAT.lightStone);
+        bollard.position.set(bx, 0.28, frontEdgeZ);
+        bollard.castShadow = true;
+        temple.add(bollard);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), MAT.stoneRelief);
+        cap.position.set(bx, 0.58, frontEdgeZ);
+        temple.add(cap);
+      });
+
+      // Front Tiangong Incense Burner (廟埕大天公爐)
+      temple.add(buildIncenseBurner(0, 0.0, 18.8, 1.15));
+
+      // Front Steps leading up to Sanchuanmen, Dragon Gate & Tiger Gate
+      [-10.4, 0, 10.4].forEach((sx, idx) => {
+        const w = idx === 1 ? 6.4 : 4.4;
+        for (let s = 0; s < 3; s++) {
+          const step = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.42), MAT.lightStone);
+          step.position.set(sx, 0.08 + s * 0.15, 17.3 - s * 0.42);
+          step.receiveShadow = true;
+          temple.add(step);
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // B. 前殿：三川門、龍門廳(+X)、虎門廳(-X) — 三座重簷近乎等高並立
+      // -----------------------------------------------------------------------
+      const frontBase = new THREE.Mesh(new THREE.BoxGeometry(28.4, 0.45, 7.4), MAT.darkStone);
+      frontBase.position.set(0, 0.225, 13.0);
+      frontBase.receiveShadow = true;
+      temple.add(frontBase);
+
+      // Front Dragon Pillars of Sanchuanmen (龍柱與百鳥朝梅柱交錯)
+      [-5.6, -2.2, 2.2, 5.6].forEach((x, idx) => {
+        const isInner = idx === 1 || idx === 2;
+        const p = buildDragonPillar(4.5, isInner ? 0.34 : 0.30, isInner, isInner ? 'dragon' : 'birds');
+        p.position.set(x, 0.45, 15.6);
+        temple.add(p);
+      });
+      // Outer Couplet Square Pillars of Sanchuanmen
+      [-6.5, 6.5].forEach(x => {
+        const cp = buildCoupletPillar(4.5, 0.52);
+        cp.position.set(x, 0.45, 15.6);
+        temple.add(cp);
+      });
+      // Back row smooth round pillars of Sanchuanmen
+      [-5.6, -2.2, 2.2, 5.6].forEach(x => {
+        const p = buildInnerRoundPillar(4.5, 0.26);
+        p.position.set(x, 0.45, 10.6);
+        temple.add(p);
+      });
+
+      // Queti & Yuanguang wood carvings between Sanchuanmen pillars
+      [-3.9, 0, 3.9].forEach((qx, i) => {
+        const q = buildQuetiYuanguang(i === 1 ? 3.8 : 2.9, 4.45, 15.6);
+        q.position.x = qx;
+        temple.add(q);
+      });
+
+      // Carved stone railings & central doorway wall of Sanchuanmen
+      [-3.9, 3.9].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.2, 0.25), MAT.darkStone);
+        rail.position.set(rx, 1.05, 15.6);
+        temple.add(rail);
+      });
+      // Sanchuanmen interior wall & bronze doors
+      [-4.2, 4.2].forEach(wx => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.4, 0.45), MAT.darkStone);
+        wall.position.set(wx, 2.65, 13.8);
+        temple.add(wall);
+      });
+      // Open Central Doors (銅雕門神大門)
+      [-1.55, 1.55].forEach(dx => {
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.4, 1.4), MAT.bronze);
+        doorLeaf.position.set(dx, 2.15, 13.2);
+        temple.add(doorLeaf);
+      });
+      // Plaque above Sanchuanmen (長福巖清水祖師牌匾)
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 0.16), MAT.goldCarving);
+      plaque.position.set(0, 4.15, 14.2);
+      temple.add(plaque);
+
+      // Dragon Gate Hall (+X) & Tiger Gate Hall (-X) Front Walls, Hero Pillars & Brackets (比例與細節同步主殿)
+      [-1, 1].forEach(side => {
+        const cx = side * 10.4;
+        // Front carved stone walls flanking side entrance
+        [-2.25, 2.25].forEach(ox => {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 4.35, 0.5), MAT.darkStone);
+          w.position.set(cx + ox, 2.625, 15.0);
+          w.castShadow = true;
+          temple.add(w);
+        });
+        // Flanking hero dragon & birds-and-plum relief pillars (高度拉齊至 4.4，與中央主殿近乎等高)
+        [-1.35, 1.35].forEach((px, idx) => {
+          const isInner = (side === 1 && idx === 0) || (side === -1 && idx === 1);
+          const p = buildDragonPillar(4.4, 0.30, isInner, isInner ? 'dragon' : 'birds');
+          p.position.set(cx + px, 0.45, 15.6);
+          temple.add(p);
+        });
+        // Outer Square Couplet Pillar flanking Dragon / Tiger Gate
+        const outerCp = buildCoupletPillar(4.4, 0.50);
+        outerCp.position.set(side * 13.5, 0.45, 15.6);
+        temple.add(outerCp);
+
+        // Queti & Yuanguang openwork timber carvings spanning above Dragon / Tiger Gate entrance
+        const wingQueti = buildQuetiYuanguang(2.8, 4.38, 15.6);
+        wingQueti.position.x = cx;
+        temple.add(wingQueti);
+
+        // Carved front stone railings & hanging eave brackets + red lanterns
+        [-2.35, 2.35].forEach(rx => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 0.24), MAT.darkStone);
+          rail.position.set(cx + rx, 1.02, 15.6);
+          temple.add(rail);
+        });
+        const wingBrackets = buildEaveBrackets(7.0, 4.68, 15.8, 0.88);
+        wingBrackets.position.x = cx;
+        temple.add(wingBrackets);
+        temple.add(buildLantern(cx - 1.35, 3.72, 16.0));
+        temple.add(buildLantern(cx + 1.35, 3.72, 16.0));
+
+        // Outer side walls
+        const outerWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 7.2), MAT.darkStone);
+        outerWall.position.set(side * 13.8, 2.65, 13.0);
+        temple.add(outerWall);
+        // Back inner pillars facing courtyard
+        [-2.0, 2.0].forEach(px => {
+          const rp = buildInnerRoundPillar(4.4, 0.25);
+          rp.position.set(cx + px, 0.45, 10.4);
+          temple.add(rp);
+        });
+      });
+
+      // Front Hall Central Eave Brackets & Lanterns
+      temple.add(buildEaveBrackets(12.2, 4.75, 15.8, 0.92));
+      temple.add(buildLantern(-2.2, 3.8, 16.0));
+      temple.add(buildLantern(2.2, 3.8, 16.0));
+
+      // Front Hall Roofs: 三川門中央雙重簷 + 龍虎門廳對稱等高雙重簷與全套英雄級雕塑
+      const scLowerRoof = buildCurvedRoof(13.2, 8.6, 1.95, { swallowtail: true, ornateRidge: false, noMainRidgeBar: true, withEaveTiles: true });
+      scLowerRoof.position.set(0, 4.95, 13.0);
+      roofGroup.add(scLowerRoof);
+
+      const scUpperRoof = buildCurvedRoof(9.6, 5.4, 2.15, { swallowtail: true, heroRidge: true, ridgeScale: 0.905, withEaveTiles: true, withFrieze: false });
+      scUpperRoof.position.set(0, 7.05, 13.0);
+      roofGroup.add(scUpperRoof);
+
+      // 中央三川門第二層重簷與牌頭細部雕塑
+      roofGroup.add(buildFrontSecondRoofDetails({
+        centerX: 0,
+        zCenter: 13.0,
+        lowerW: 13.2,
+        lowerDepth: 8.6,
+        lowerRoofY: 4.95,
+        upperW: 9.6,
+        upperDepth: 5.4,
+        upperRoofY: 7.05,
+        paitouOffsetX: 5.68,
+        paitouScale: 0.92
+      }));
+
+      // 左右兩側龍門廳(+10.4)與虎門廳(-10.4)：套用主建物雙重簷、雙龍搶珠英雄正脊與第二層重簷牌頭，且接近等高
+      [-10.4, 10.4].forEach(rx => {
+        const wingLowerRoof = buildCurvedRoof(7.8, 8.2, 1.92, {
+          swallowtail: true,
+          ornateRidge: false,
+          noMainRidgeBar: true,
+          withEaveTiles: true
+        });
+        wingLowerRoof.position.set(rx, 4.82, 13.0);
+        roofGroup.add(wingLowerRoof);
+
+        const wingUpperRoof = buildCurvedRoof(7.2, 5.2, 2.25, {
+          swallowtail: true,
+          heroRidge: true,
+          ridgeScale: 0.78,
+          withEaveTiles: true,
+          withFrieze: false
+        });
+        wingUpperRoof.position.set(rx, 7.05, 13.0);
+        roofGroup.add(wingUpperRoof);
+
+        // 套用主建物第二層重簷細節（多層斗拱、灰綠水車堵、兩對垂花吊筒、弧形封簷板、角隅石獅與左右亭台牌頭）
+        roofGroup.add(buildFrontSecondRoofDetails({
+          centerX: rx,
+          zCenter: 13.0,
+          lowerW: 7.8,
+          lowerDepth: 8.2,
+          lowerRoofY: 4.82,
+          upperW: 7.2,
+          upperDepth: 5.2,
+          upperRoofY: 7.05,
+          paitouOffsetX: 3.22,
+          paitouScale: 0.82
+        }));
+      });
+
+      // -----------------------------------------------------------------------
+      // C. 中央天井、供桌、石欄香爐台與左右石獅石階 (Central Courtyard)
+      // -----------------------------------------------------------------------
+      const courtyardFloor = new THREE.Mesh(new THREE.PlaneGeometry(21.0, 12.2), MAT.courtyard);
+      courtyardFloor.rotation.x = -Math.PI / 2;
+      courtyardFloor.position.set(0, 0.12, 4.0);
+      courtyardFloor.receiveShadow = true;
+      temple.add(courtyardFloor);
+
+      // Offering Table in Courtyard (天井中央大供桌)
+      const tableTop = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.14, 1.9), MAT.darkWood);
+      tableTop.position.set(0, 1.05, 4.6);
+      tableTop.castShadow = true;
+      temple.add(tableTop);
+      [[-1.8, 3.9], [1.8, 3.9], [-1.8, 5.3], [1.8, 5.3]].forEach(([tx, tz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.14), MAT.darkWood);
+        leg.position.set(tx, 0.55, tz);
+        temple.add(leg);
+      });
+
+      // Raised Incense Burner Platform (中殿前凸出香爐台)
+      const burnerPlat = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.15, 3.6), MAT.darkStone);
+      burnerPlat.position.set(0, 0.62, 0.6);
+      burnerPlat.receiveShadow = true;
+      temple.add(burnerPlat);
+
+      // Stone Balustrades around burner platform (觀音山石望柱頭與鏤空雕花石欄板)
+      const railFront = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.72, 0.22), MAT.stoneRelief);
+      railFront.position.set(0, 1.55, 2.2);
+      temple.add(railFront);
+      [-2.3, 2.3].forEach(rx => {
+        const railSide = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 3.4), MAT.stoneRelief);
+        railSide.position.set(rx, 1.55, 0.6);
+        temple.add(railSide);
+      });
+      // Carved stone newel posts (望柱頭)
+      [[-2.3, 2.2], [0, 2.2], [2.3, 2.2], [-2.3, 0.6], [2.3, 0.6], [-2.3, -1.0], [2.3, -1.0]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.32), MAT.darkStone);
+        post.position.set(px, 1.72, pz);
+        temple.add(post);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), MAT.stoneRelief);
+        cap.position.set(px, 2.32, pz);
+        temple.add(cap);
+      });
+
+      // Pavilion-roofed Incense Burner on platform
+      temple.add(buildIncenseBurner(0, 1.22, 0.6, 0.95));
+
+      // Symmetrical Stone Staircases flanking the burner platform (左右石階與細緻石獅)
+      [-3.8, 3.8].forEach(sx => {
+        for (let s = 0; s < 5; s++) {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.2, 0.45), MAT.lightStone);
+          st.position.set(sx, 0.45 + s * 0.18, 1.6 - s * 0.42);
+          st.receiveShadow = true;
+          temple.add(st);
+        }
+        // Cheek walls (階梯兩側浮雕石裙)
+        [-1.18, 1.18].forEach(cx => {
+          const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.85, 2.2), MAT.darkStone);
+          cheek.position.set(sx + cx, 0.78, 0.75);
+          temple.add(cheek);
+        });
+        // Detailed Stone Lions (小石獅) at stair ends
+        [-1.18, 1.18].forEach(lx => {
+          temple.add(buildDetailedStoneLion(sx + lx, 0.42, 2.0, 1));
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // D. 左右護龍：太陽神殿與鐘樓 (+X)、太陰神殿與鼓樓 (-X)
+      // -----------------------------------------------------------------------
+      temple.add(buildBellDrumTower(11.2, 4.0, true));
+      temple.add(buildBellDrumTower(-11.2, 4.0, false));
+
+      // -----------------------------------------------------------------------
+      // E. 中殿（正殿）：抬高台基、龍柱前廊、金碧輝煌內殿與宏偉重簷屋頂
+      // -----------------------------------------------------------------------
+      const mainBase = new THREE.Mesh(new THREE.BoxGeometry(15.2, 1.25, 12.6), MAT.darkStone);
+      mainBase.position.set(0, 0.625, -7.2);
+      mainBase.receiveShadow = true;
+      temple.add(mainBase);
+
+      // Front Porch Hero Pillars (外排：龍柱、百鳥朝梅柱交錯 + 金屬護籠)
+      [-5.8, -3.2, 3.2, 5.8].forEach((x, i) => {
+        const pType = (i === 1 || i === 2) ? 'dragon' : 'birds';
+        const p = buildDragonPillar(5.2, 0.38, true, pType);
+        p.position.set(x, 1.25, -1.5);
+        temple.add(p);
+      });
+      // Outer Square Couplet Pillars flanking the porch (外側方柱對聯)
+      [-7.1, 7.1].forEach(x => {
+        const cp = buildCoupletPillar(5.2, 0.58);
+        cp.position.set(x, 1.25, -1.5);
+        temple.add(cp);
+      });
+      // Inner Row Smooth Round Stone Pillars (內排淺灰暖白光滑圓石柱)
+      [-5.0, -2.2, 2.2, 5.0].forEach(x => {
+        const rp = buildInnerRoundPillar(5.2, 0.28);
+        rp.position.set(x, 1.25, -3.5);
+        temple.add(rp);
+      });
+
+      // Queti & Yuanguang Wood Carvings spanning between Main Porch Pillars (柱間雀替員光)
+      [-4.5, 0, 4.5].forEach((qx, i) => {
+        const q = buildQuetiYuanguang(i === 1 ? 5.8 : 2.2, 5.95, -1.5);
+        q.position.x = qx;
+        temple.add(q);
+      });
+
+      // Porch Props: Potted Plants & Red Stanchions (紅色植栽盆景與紅龍圍欄)
+      [-6.5, -4.4, 4.4, 6.5].forEach(px => {
+        temple.add(buildPorchProps(px, 1.25, -0.75));
+      });
+      // Red Velvet Rope Stanchion near left stairs
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6), MAT.stanchionRed);
+      rope.rotation.z = Math.PI / 2;
+      rope.position.set(-4.5, 1.85, -0.55);
+      temple.add(rope);
+
+      // Red Wooden Fence & Kneeling Cushions (紅木柵欄與跪墊)
+      const fence = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.15, 0.16), MAT.redWood);
+      fence.position.set(0, 1.82, -3.5);
+      temple.add(fence);
+      for (let i = -2; i <= 2; i++) {
+        const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.16, 0.55), MAT.cushion);
+        cushion.position.set(i * 0.9, 1.33, -2.8);
+        temple.add(cushion);
+      }
+
+      // Main Hall Side & Rear Walls
+      [-7.2, 7.2].forEach(wx => {
+        const sw = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.4, 9.2), MAT.darkStone);
+        sw.position.set(wx, 3.95, -8.5);
+        sw.castShadow = true;
+        temple.add(sw);
+      });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(14.8, 5.6, 0.55), MAT.darkStone);
+      backWall.position.set(0, 4.05, -13.1);
+      temple.add(backWall);
+
+      // Gilded Interior Sanctuary (金碧輝煌內殿：貼金藻井、雕金神龕、祖師金身)
+      const caisson = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.45, 7.8), MAT.goldCarving);
+      caisson.position.set(0, 6.5, -7.8);
+      temple.add(caisson);
+
+      // Stepped Octagonal Caisson Dome (八角螺旋金雕藻井)
+      for (let tier = 0; tier < 3; tier++) {
+        const ring = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.8 - tier * 0.65, 3.1 - tier * 0.65, 0.35, 8),
+          MAT.gold
+        );
+        ring.position.set(0, 6.2 - tier * 0.25, -7.6);
+        temple.add(ring);
+      }
+
+      // Gilded Inner Pillars
+      [[-3.6, -6.2], [3.6, -6.2], [-3.6, -9.8], [3.6, -9.8]].forEach(([px, pz]) => {
+        const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 5.2, 12), MAT.gold);
+        gp.position.set(px, 3.85, pz);
+        temple.add(gp);
+      });
+
+      // Main Gilded Shrine & Qingshui Zushi Statue (主神龕與清水祖師金身)
+      const altarTable = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.35, 2.0), MAT.redWood);
+      altarTable.position.set(0, 1.92, -9.2);
+      temple.add(altarTable);
+
+      const shrineArch = new THREE.Mesh(new THREE.BoxGeometry(4.6, 4.2, 2.2), MAT.goldCarving);
+      shrineArch.position.set(0, 3.8, -11.4);
+      temple.add(shrineArch);
+
+      const zushiBody = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.5, 12), MAT.gold);
+      zushiBody.position.set(0, 3.15, -10.4);
+      temple.add(zushiBody);
+      const zushiHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), MAT.bronze);
+      zushiHead.position.set(0, 4.05, -10.4);
+      temple.add(zushiHead);
+
+      // Warm Interior Golden PointLight
+      const innerLight = new THREE.PointLight(0xffb84d, 1.3, 18);
+      innerLight.position.set(0, 5.2, -7.5);
+      temple.add(innerLight);
+      nightLights.push(innerLight);
+
+      // Warm Porch Relief Accent Lights (凸顯黃昏/夜間龍柱透雕陰影立體感)
+      [-3.2, 3.2].forEach(lx => {
+        const porchL = new THREE.PointLight(0xffaa44, 0.4, 12);
+        porchL.position.set(lx, 4.8, 0.2);
+        temple.add(porchL);
+        nightLights.push(porchL);
+      });
+      const sanchuanL = new THREE.PointLight(0xffaa44, 0.4, 14);
+      sanchuanL.position.set(0, 4.2, 17.5);
+      temple.add(sanchuanL);
+      nightLights.push(sanchuanL);
+
+      // Subtle Uplights illuminating the Hero Roof Ridge Sculptures at Dusk/Night
+      const scRidgeLight = new THREE.PointLight(0xffd28a, 0.35, 16);
+      scRidgeLight.position.set(0, 12.2, 15.8);
+      temple.add(scRidgeLight);
+      nightLights.push(scRidgeLight);
+
+      const mainRidgeLight = new THREE.PointLight(0xffd28a, 0.35, 18);
+      mainRidgeLight.position.set(0, 14.5, -4.0);
+      temple.add(mainRidgeLight);
+      nightLights.push(mainRidgeLight);
+
+      // Front Porch Eave Brackets (雙層垂花吊筒：下簷與上簷)
+      temple.add(buildEaveBrackets(14.0, 6.1, -1.0, 1.05));
+      temple.add(buildEaveBrackets(10.8, 8.7, -2.5, 0.85));
+      temple.add(buildLantern(-3.2, 5.2, -1.1));
+      temple.add(buildLantern(3.2, 5.2, -1.1));
+
+      // Main Hall Grand Double-Eave Roofs (中殿重簷屋頂 + 英雄級雙龍朝塔正脊)
+      const mainLowerRoof = buildCurvedRoof(18.2, 14.8, 2.5, { swallowtail: true, ornateRidge: false, noMainRidgeBar: true, withEaveTiles: true });
+      mainLowerRoof.position.set(0, 6.45, -7.2);
+      roofGroup.add(mainLowerRoof);
+
+      const mainUpperRoof = buildCurvedRoof(14.0, 10.0, 2.8, { swallowtail: true, heroRidge: true, withEaveTiles: true, withFrieze: true });
+      mainUpperRoof.position.set(0, 9.15, -7.2);
+      roofGroup.add(mainUpperRoof);
+
+      // -----------------------------------------------------------------------
+      // F. 東西廂房、四座過水亭與後方上二樓太歲殿通道
+      // -----------------------------------------------------------------------
+      [-1, 1].forEach(side => {
+        const wx = side * 11.4;
+        // Wing Base & Building (西廂房 / 東廂房)
+        const wingBase = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.65, 11.4), MAT.darkStone);
+        wingBase.position.set(wx, 0.325, -7.4);
+        temple.add(wingBase);
+
+        const wingWall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 10.6), MAT.darkStone);
+        wingWall.position.set(wx, 2.55, -7.4);
+        wingWall.castShadow = true;
+        temple.add(wingWall);
+
+        // Wing Roof
+        const wingRoof = buildCurvedRoof(11.6, 5.8, 1.6, { swallowtail: true, ornateRidge: false, rotateY: Math.PI / 2 });
+        wingRoof.position.set(wx, 4.45, -7.4);
+        roofGroup.add(wingRoof);
+
+        // 2 Connecting Pavilions (過水亭) per side connecting Main Hall & Wing
+        [-2.2, -12.6].forEach(pz => {
+          const px = side * 8.4;
+          const pBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 2.4), MAT.lightStone);
+          pBase.position.set(px, 0.3, pz);
+          temple.add(pBase);
+
+          [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([cx, cz]) => {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 3.6, 8), MAT.redWood);
+            col.position.set(px + cx, 2.4, pz + cz);
+            temple.add(col);
+          });
+
+          const pavRoof = buildCurvedRoof(2.8, 3.0, 0.9, { swallowtail: false, ornateRidge: false });
+          pavRoof.position.set(px, 4.2, pz);
+          roofGroup.add(pavRoof);
+        });
+      });
+
+      // Rear Passage (後方上二樓太歲殿通道與後廊)
+      const rearBase = new THREE.Mesh(new THREE.BoxGeometry(27.2, 0.8, 3.8), MAT.darkStone);
+      rearBase.position.set(0, 0.4, -15.2);
+      temple.add(rearBase);
+
+      const rearWall = new THREE.Mesh(new THREE.BoxGeometry(27.2, 4.4, 0.55), MAT.darkStone);
+      rearWall.position.set(0, 3.0, -16.9);
+      temple.add(rearWall);
+
+      // Rear Corridor Pillars
+      [-10, -6, -2, 2, 6, 10].forEach(px => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 4.2, 10), MAT.redWood);
+        col.position.set(px, 2.9, -13.8);
+        temple.add(col);
+      });
+
+      const rearRoof = buildCurvedRoof(27.6, 4.6, 1.35, { swallowtail: true, ornateRidge: false });
+      rearRoof.position.set(0, 5.0, -15.2);
+      roofGroup.add(rearRoof);
+
+      scene.add(temple);
+      scene.add(roofGroup);
+    }
+
+    // =========================================================================
+    // 4. TOUR ROUTE 3D VISUALIZATION (Matches Red Arrows on 平面圖.png)
+    // =========================================================================
+
+    function buildTourRoute() {
+      const pts = [
+        new THREE.Vector3(0, 0.8, 22.0),     // 起點：廟埕天公爐
+        new THREE.Vector3(0, 0.8, 16.6),     // 拜三川門外
+        new THREE.Vector3(9.8, 0.8, 16.6),   // 轉向東側龍門廳
+        new THREE.Vector3(9.8, 0.9, 10.2),   // 入龍門廳
+        new THREE.Vector3(0, 0.8, 10.2),     // 過三川門後廊
+        new THREE.Vector3(0, 0.8, 4.5),      // 中央天井
+        new THREE.Vector3(8.5, 0.8, 4.5),    // 往東側太陽神殿
+        new THREE.Vector3(8.5, 1.3, -1.2),   // 過水亭步上中殿前廊
+        new THREE.Vector3(0, 1.6, -2.2),     // 中殿主殿參拜
+        new THREE.Vector3(6.8, 1.6, -2.2),   // 東側繞行
+        new THREE.Vector3(6.8, 1.2, -14.8),  // 至後方廊道
+        new THREE.Vector3(-9.8, 1.2, -14.8), // 經上二樓太歲殿通道至西側
+        new THREE.Vector3(-9.8, 1.0, 4.0),   // 西廂房 -> 太陰神殿
+        new THREE.Vector3(-9.8, 0.9, 13.5),  // 虎門廳
+        new THREE.Vector3(-9.8, 0.8, 22.0)   // 終點：虎門出
+      ];
+
+      routeCurve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.08);
+
+      const tubeGeo = new THREE.TubeGeometry(routeCurve, 160, 0.14, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.85 });
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      routeGroup.add(tube);
+
+      // Animated Glowing Direction Cones along the route
+      const arrowGeo = new THREE.ConeGeometry(0.38, 0.9, 8);
+      arrowGeo.rotateX(Math.PI / 2);
+      const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+      for (let i = 0; i < 12; i++) {
+        const cone = new THREE.Mesh(arrowGeo, arrowMat);
+        routeGroup.add(cone);
+        routeArrows.push({ mesh: cone, offset: i / 12 });
+      }
+
+      routeGroup.visible = showRoute;
+      scene.add(routeGroup);
+    }
+
+    // =========================================================================
+    // 5. CAMERA NAVIGATION, UI & INTERACTION
+    // =========================================================================
+
+    function updateInfoCard(data) {
+      document.getElementById('info-title').textContent = `${data.icon} ${data.name}`;
+      document.getElementById('info-badge').textContent = data.badge || '建築特色';
+      document.getElementById('info-desc').textContent = data.desc;
+
+      const tagsEl = document.getElementById('info-tags');
+      tagsEl.innerHTML = '';
+      (data.tags || []).forEach(t => {
+        const span = document.createElement('span');
+        span.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-900/55 text-amber-200 border border-amber-500/30';
+        span.textContent = `#${t}`;
+        tagsEl.appendChild(span);
+      });
+    }
+
+    function focusSpace(id) {
+      const sp = SPACES.find(s => s.id === id);
+      if (!sp) return;
+      activeZoneId = id;
+
+      // Ensure roof is solid and visible when focusing on roof sculpture close-ups
+      if (sp.isRoofView && roofState !== 0) {
+        setRoofMode(0);
+      }
+
+      // Update sidebar active state
+      document.querySelectorAll('#nav-list .nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.id === id);
+      });
+
+      // Update minimap active state
+      document.querySelectorAll('.map-zone').forEach(z => {
+        z.classList.toggle('active', z.dataset.zone === id);
+      });
+
+      updateInfoCard(sp);
+
+      // Smooth camera transition
+      camAnim.active = true;
+      camAnim.startTime = performance.now();
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.set(...sp.camPos);
+      camAnim.startTarget.copy(controls.target);
+      camAnim.endTarget.set(...sp.target);
+    }
+
+    function setRoofMode(mode) {
+      roofState = mode % 3;
+      const btn = document.getElementById('btn-roof');
+      const txt = document.getElementById('roof-btn-text');
+
+      const ghostMats = [
+        MAT.roof, MAT.roofRibDark, MAT.roofRibOchre, MAT.ridge, MAT.ridgeDark,
+        MAT.frieze, MAT.blueJiannian, MAT.weatheredFascia, MAT.agedDougong,
+        MAT.terracottaTile, MAT.dishuiGreen, MAT.paitouStone, MAT.paitouDark, MAT.paitouMid
+      ];
+
+      if (roofState === 0) {
+        roofGroup.visible = true;
+        ghostMats.forEach(m => {
+          if (!m) return;
+          m.transparent = false;
+          m.opacity = 1.0;
+          m.needsUpdate = true;
+        });
+        btn.classList.remove('active');
+        txt.textContent = '屋頂透視';
+      } else if (roofState === 1) {
+        roofGroup.visible = true;
+        ghostMats.forEach(m => {
+          if (!m) return;
+          m.transparent = true;
+          m.opacity = (m === MAT.ridge || m === MAT.ridgeDark) ? 0.35 : 0.25;
+          m.needsUpdate = true;
+        });
+        btn.classList.add('active');
+        txt.textContent = '屋頂半透';
+      } else {
+        roofGroup.visible = false;
+        btn.classList.add('active');
+        txt.textContent = '屋頂隱藏';
+      }
+    }
+
+    function buildUI() {
+      const navList = document.getElementById('nav-list');
+      navList.innerHTML = '';
+
+      SPACES.forEach(sp => {
+        const btn = document.createElement('button');
+        btn.className = `nav-btn w-full text-left px-2.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 text-amber-100/90 ${sp.featured ? 'featured' : ''} ${sp.id === activeZoneId ? 'active' : ''}`;
+        btn.dataset.id = sp.id;
+        btn.innerHTML = `<span class="text-base shrink-0">${sp.icon}</span><span class="truncate font-medium">${sp.name}</span>`;
+        btn.addEventListener('click', () => focusSpace(sp.id));
+        navList.appendChild(btn);
+      });
+
+      // Minimap interactive zones
+      document.querySelectorAll('.map-zone').forEach(el => {
+        el.addEventListener('click', () => {
+          const z = el.dataset.zone;
+          if (z) focusSpace(z);
+        });
+      });
+
+      // Sidebar toggle
+      const sidebar = document.getElementById('sidebar');
+      if (window.innerWidth < 640) {
+        sidebarOpen = false;
+        sidebar.style.transform = 'translateX(-115%)';
+      }
+      document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+        sidebarOpen = !sidebarOpen;
+        sidebar.style.transform = sidebarOpen ? 'translateX(0)' : 'translateX(-115%)';
+      });
+
+      // Route toggle
+      document.getElementById('btn-route').addEventListener('click', (e) => {
+        showRoute = !showRoute;
+        routeGroup.visible = showRoute;
+        e.currentTarget.classList.toggle('active', showRoute);
+        document.getElementById('minimap-route-path').setAttribute('opacity', showRoute ? '1' : '0.25');
+      });
+
+      // Roof transparency toggle
+      document.getElementById('btn-roof').addEventListener('click', () => {
+        setRoofMode(roofState + 1);
+      });
+
+      // 3D Labels toggle
+      document.getElementById('btn-labels').addEventListener('click', (e) => {
+        showLabels = !showLabels;
+        e.currentTarget.classList.toggle('active', showLabels);
+        document.getElementById('labels-layer').style.display = showLabels ? 'block' : 'none';
+      });
+
+      // Pillar Anatomy Hotspots toggle
+      document.getElementById('btn-anatomy').addEventListener('click', (e) => {
+        showAnatomy = !showAnatomy;
+        e.currentTarget.classList.toggle('active', showAnatomy);
+        document.getElementById('anatomy-layer').style.display = showAnatomy ? 'block' : 'none';
+        if (showAnatomy && activeZoneId === 'overview') {
+          focusSpace('photo_side_view');
+        }
+      });
+
+      // Roof Sculpture Anatomy Hotspots toggle
+      document.getElementById('btn-roof-anatomy').addEventListener('click', (e) => {
+        showRoofAnatomy = !showRoofAnatomy;
+        e.currentTarget.classList.toggle('active', showRoofAnatomy);
+        document.getElementById('roof-anatomy-layer').style.display = showRoofAnatomy ? 'block' : 'none';
+        if (showRoofAnatomy) {
+          if (roofState !== 0) setRoofMode(0);
+          if (!activeZoneId.startsWith('roof_ridge')) {
+            focusSpace('roof_ridge_full');
+          }
+        }
+      });
+
+      // Day / Dusk-Night Lighting toggle
+      document.getElementById('btn-lighting').addEventListener('click', toggleLighting);
+
+      // Reset camera
+      document.getElementById('btn-reset').addEventListener('click', () => focusSpace('overview'));
+
+      // Minimap resize & hide
+      const mapSvgCont = document.getElementById('minimap-svg-container');
+      document.getElementById('btn-map-size').addEventListener('click', (e) => {
+        mapEnlarged = !mapEnlarged;
+        mapSvgCont.className = mapEnlarged
+          ? 'w-64 sm:w-80 transition-all duration-300'
+          : 'w-48 sm:w-56 transition-all duration-300';
+        e.currentTarget.textContent = mapEnlarged ? '縮小' : '放大';
+      });
+      document.getElementById('btn-map-hide').addEventListener('click', (e) => {
+        mapHidden = !mapHidden;
+        mapSvgCont.style.display = mapHidden ? 'none' : 'block';
+        e.currentTarget.textContent = mapHidden ? '展開' : '收合';
+      });
+
+      updateInfoCard(SPACES.find(s => s.id === 'overview') || SPACES[0]);
+    }
+
+    function create3DLabels() {
+      const layer = document.getElementById('labels-layer');
+      layer.innerHTML = '';
+      labelElements.length = 0;
+
+      SPACES.forEach(sp => {
+        if (sp.featured) return; // Featured closeups accessed via sidebar/anatomy
+        const div = document.createElement('div');
+        div.className = 'label-3d font-serif-tc';
+        div.textContent = `${sp.icon} ${sp.name.split('（')[0].split('・')[0]}`;
+        div.addEventListener('click', () => focusSpace(sp.id));
+        layer.appendChild(div);
+        labelElements.push({
+          el: div,
+          pos: new THREE.Vector3(...sp.labelPos)
+        });
+      });
+    }
+
+    function createAnatomyHotspots() {
+      const layer = document.getElementById('anatomy-layer');
+      layer.innerHTML = '';
+      anatomyElements.length = 0;
+
+      ANATOMY_HOTSPOTS.forEach(h => {
+        const div = document.createElement('div');
+        div.className = 'anatomy-dot';
+        div.innerHTML = `<span class="anatomy-num">${h.num}</span><span>${h.name}</span>`;
+        div.addEventListener('click', () => {
+          camAnim.active = true;
+          camAnim.startTime = performance.now();
+          camAnim.startPos.copy(camera.position);
+          camAnim.endPos.set(...h.camPos);
+          camAnim.startTarget.copy(controls.target);
+          camAnim.endTarget.set(...h.target);
+          updateInfoCard({
+            icon: `🔍 ${h.num}.`,
+            name: h.name,
+            badge: h.badge,
+            desc: h.desc,
+            tags: h.tags
+          });
+        });
+        layer.appendChild(div);
+        anatomyElements.push({
+          el: div,
+          pos: new THREE.Vector3(...h.pos)
+        });
+      });
+    }
+
+    function createRoofAnatomyHotspots() {
+      const layer = document.getElementById('roof-anatomy-layer');
+      layer.innerHTML = '';
+      roofAnatomyElements.length = 0;
+
+      ROOF_ANATOMY_HOTSPOTS.forEach(h => {
+        const div = document.createElement('div');
+        div.className = 'roof-dot';
+        div.innerHTML = `<span class="roof-num">${h.num}</span><span>${h.name}</span>`;
+        div.addEventListener('click', () => {
+          if (roofState !== 0) setRoofMode(0);
+          camAnim.active = true;
+          camAnim.startTime = performance.now();
+          camAnim.startPos.copy(camera.position);
+          camAnim.endPos.set(...h.camPos);
+          camAnim.startTarget.copy(controls.target);
+          camAnim.endTarget.set(...h.target);
+          updateInfoCard({
+            icon: `🐉 ${h.num}.`,
+            name: h.name,
+            badge: h.badge,
+            desc: h.desc,
+            tags: h.tags
+          });
+        });
+        layer.appendChild(div);
+        roofAnatomyElements.push({
+          el: div,
+          pos: new THREE.Vector3(...h.pos)
+        });
+      });
+    }
+
+    function update3DLabels() {
+      if (!showLabels) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const v = new THREE.Vector3();
+
+      labelElements.forEach(item => {
+        v.copy(item.pos).project(camera);
+        if (v.z > 1) {
+          item.el.style.display = 'none';
+        } else {
+          item.el.style.display = 'block';
+          item.el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+          item.el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+        }
+      });
+    }
+
+    function updateAnatomyHotspots() {
+      if (!showAnatomy) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const v = new THREE.Vector3();
+
+      anatomyElements.forEach(item => {
+        v.copy(item.pos).project(camera);
+        if (v.z > 1) {
+          item.el.style.display = 'none';
+        } else {
+          item.el.style.display = 'flex';
+          item.el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+          item.el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+        }
+      });
+    }
+
+    function updateRoofAnatomyHotspots() {
+      if (!showRoofAnatomy) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const v = new THREE.Vector3();
+
+      roofAnatomyElements.forEach(item => {
+        v.copy(item.pos).project(camera);
+        if (v.z > 1) {
+          item.el.style.display = 'none';
+        } else {
+          item.el.style.display = 'flex';
+          item.el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+          item.el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+        }
+      });
+    }
+
+    /**
+     * 切換日間自然光與黃昏／夜間點燈模式 (Toggle Day vs. Dusk/Night Lighting)
+     */
+    function toggleLighting() {
+      isNight = !isNight;
+      const btn = document.getElementById('btn-lighting');
+      const iconEl = document.getElementById('lighting-icon');
+      const textEl = document.getElementById('lighting-text');
+
+      if (btn) btn.classList.toggle('active', isNight);
+      if (iconEl) iconEl.textContent = isNight ? '☀️' : '🌅';
+      if (textEl) textEl.textContent = isNight ? '日間模式' : '黃昏點燈';
+
+      if (isNight) {
+        scene.background.setHex(0x1b1626);
+        scene.fog.color.setHex(0x1b1626);
+        ambientLight.color.setHex(0x4a3b5c);
+        ambientLight.intensity = 0.48;
+        hemiLight.color.setHex(0x3a2e52);
+        hemiLight.groundColor.setHex(0x24160e);
+        hemiLight.intensity = 0.42;
+        sunLight.color.setHex(0xff8c42);
+        sunLight.intensity = 0.55;
+        sunLight.position.set(-22, 16, 22);
+
+        nightLights.forEach((light, idx) => {
+          // Index 0 is main gilded sanctuary interior light; others are porch & roof ridge uplights
+          light.intensity = idx === 0 ? 2.8 : 1.65;
+        });
+        if (MAT.lanternGlow) MAT.lanternGlow.emissiveIntensity = 1.9;
+        if (MAT.flamePearl) MAT.flamePearl.emissiveIntensity = 0.85;
+        if (renderer) renderer.toneMappingExposure = 1.15;
+      } else {
+        scene.background.setHex(0xc8dcf0);
+        scene.fog.color.setHex(0xc8dcf0);
+        ambientLight.color.setHex(0xfff4e6);
+        ambientLight.intensity = 0.65;
+        hemiLight.color.setHex(0xdbeeff);
+        hemiLight.groundColor.setHex(0x6b5644);
+        hemiLight.intensity = 0.6;
+        sunLight.color.setHex(0xfff5e4);
+        sunLight.intensity = 1.2;
+        sunLight.position.set(24, 38, 28);
+
+        nightLights.forEach((light, idx) => {
+          light.intensity = idx === 0 ? 1.3 : 0.38;
+        });
+        if (MAT.lanternGlow) MAT.lanternGlow.emissiveIntensity = 0.45;
+        if (MAT.flamePearl) MAT.flamePearl.emissiveIntensity = 0.35;
+        if (renderer) renderer.toneMappingExposure = 1.08;
+      }
+    }
+
+    // =========================================================================
+
+    function init() {
+      try {
+        const container = document.getElementById('canvas-container');
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xc8dcf0);
+        scene.fog = new THREE.FogExp2(0xc8dcf0, 0.0042);
+
+        camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(17.8, 14.8, 24.5);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.03;
+        controls.minDistance = 2.0;
+        controls.maxDistance = 56;
+        controls.target.set(0, 3.6, 1.2);
+
+        // Cancel auto-flight if user manually interacts
+        controls.addEventListener('start', () => {
+          camAnim.active = false;
+        });
+
+        // Lighting
+        ambientLight = new THREE.AmbientLight(0xfff4e6, 0.65);
+        scene.add(ambientLight);
+
+        hemiLight = new THREE.HemisphereLight(0xdbeeff, 0x6b5644, 0.6);
+        scene.add(hemiLight);
+
+        sunLight = new THREE.DirectionalLight(0xfff5e4, 1.2);
+        sunLight.position.set(24, 38, 28);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 5;
+        sunLight.shadow.camera.far = 95;
+        const d = 24;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        // Build Everything
+        initMaterials();
+        buildTemple();
+        buildTourRoute();
+        buildUI();
+        create3DLabels();
+        createAnatomyHotspots();
+        createRoofAnatomyHotspots();
+
+        // Resize listener
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Hide Loading Screen
+        setTimeout(() => {
+          document.getElementById('loading-screen').classList.add('hidden');
+        }, 450);
+
+        animate();
+      } catch (err) {
+        console.error('3D Initialization Error:', err);
+        const statusEl = document.getElementById('loading-status');
+        if (statusEl) {
+          statusEl.textContent = `3D 場景初始化失敗：${err && err.message ? err.message : '未知錯誤'}`;
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const tSec = now * 0.001;
+
+      // Smooth Camera Easing Animation
+      if (camAnim.active) {
+        const elapsed = now - camAnim.startTime;
+        const u = Math.min(1, elapsed / camAnim.duration);
+        // Cubic ease-in-out
+        const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (u >= 1) camAnim.active = false;
+      }
+
+      // Animate rising incense smoke
+      for (let i = 0; i < smokeParticles.length; i++) {
+        const sp = smokeParticles[i];
+        const cycle = ((tSec * sp.speed + sp.phase) % 3.0) / 3.0;
+        sp.mesh.position.y = sp.originY + cycle * sp.maxH;
+        sp.mesh.position.x = sp.originX + Math.sin(tSec * 1.4 + sp.phase) * 0.22 * cycle;
+        sp.mesh.position.z = sp.originZ + Math.cos(tSec * 1.1 + sp.phase) * 0.18 * cycle;
+        const s = 0.65 + cycle * 1.5;
+        sp.mesh.scale.setScalar(s);
+        sp.mesh.material.opacity = Math.sin(cycle * Math.PI) * 0.34;
+      }
+
+      // Animate route arrows
+      if (showRoute && routeCurve) {
+        const tmpPos = new THREE.Vector3();
+        const tmpLook = new THREE.Vector3();
+        for (let i = 0; i < routeArrows.length; i++) {
+          const item = routeArrows[i];
+          const u = (item.offset + tSec * 0.045) % 1.0;
+          routeCurve.getPointAt(u, tmpPos);
+          routeCurve.getPointAt((u + 0.01) % 1.0, tmpLook);
+          item.mesh.position.copy(tmpPos);
+          item.mesh.position.y += 0.28;
+          item.mesh.lookAt(tmpLook.x, tmpLook.y + 0.28, tmpLook.z);
+        }
+      }
+
+      controls.update();
+      update3DLabels();
+      updateAnatomyHotspots();
+      updateRoofAnatomyHotspots();
+      renderer.render(scene, camera);
+    }
+
+    // Start after full window load
+    window.onload = function () {
+      init();
+    };
+  </script>
+</body>
+</html>
